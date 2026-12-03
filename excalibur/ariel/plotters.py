@@ -428,6 +428,9 @@ def plot_depthprobed(
     # reverse the y-axis so 10 bar is at the bottom
     ylims = plt.ylim()
     plt.ylim(ylims[1], ylims[0])
+    # for hires spectra going up to 50um, reduce the spectral range
+    if plt.xlim()[1] > 10:
+        plt.xlim(0.0, 8.0)
 
     if 'CTP' in model_params:
         # dashed line showing the cloud deck
