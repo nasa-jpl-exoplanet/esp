@@ -251,6 +251,7 @@ class TfyfTl:
                     '''
                     GMR
                     '''
+                    self.bull = 0
                     pass
 
                 def add_primitive(self, happyhour):
@@ -264,7 +265,7 @@ class TfyfTl:
                     '''
                     GMR
                     '''
-                    self.clabels = sh + it
+                    self.bull = sh + it
                     pass
 
                 pass
