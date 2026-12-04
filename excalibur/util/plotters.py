@@ -22,7 +22,7 @@ def save_bokeh_toscreen(fig, visitor, headertext=' '):
     bokeh.plotting.show(fig)
 
 def save_plot_toscreen(fig, visitor, headertext=' '):
-     save a plot to the screen
+    # save a plot to the screen
     buf = io.BytesIO()
     fig.savefig(buf, format='png')
     visitor.add_image('...', headertext, buf.getvalue())
