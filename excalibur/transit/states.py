@@ -15,13 +15,20 @@ from excalibur.transit.core import (
     composite_spectrum,
     bin_spectrum,
 )
+import excalibur.util.bokorner as corner
 from excalibur.util.plotters import (
+    save_bokeh_toscreen,
     save_plot_toscreen,
     plot_normalized_byvisit,
     add_scale_height_labels,
     outlier_aware_hist,
 )
 from excalibur.util.svs import ExcaliburSV
+
+from bokeh.layouts import column
+from bokeh.models import ColumnDataSource, Whisker
+from bokeh.palettes import Category10
+from bokeh.plotting import figure, show
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -329,65 +336,144 @@ class WhiteLightSV(ExcaliburSV):
                             tms = np.array(dat['prewhite_time'])
                             trd = np.argsort(tms)
                             select = abs(np.array(dat['prewhite_sep'])[trd]) < 2
-                            fig = plt.figure(figsize=(12, 9))
-                            gs = fig.add_gridspec(2, hspace=0)
-                            axs = gs.subplots(sharex=True, sharey=False)
-                            axs[0].set_title(
-                                ' '.join([pln, dtc, vst]), fontsize=20
+
+                            x = tms[trd][select]
+                            y_pw = np.array(dat['prewhite'])[trd][select]
+                            y_err = np.array(dat['prewhite_err'])[trd][select]
+                            y_flat = np.array(dat['flatwht'])[trd][select]
+                            y_mod = np.array(dat['lcmodel'])[trd][select]
+
+                            source = ColumnDataSource(
+                                data=dict(
+                                    x=x,
+                                    y_pw=y_pw,
+                                    upper=y_pw + y_err,
+                                    lower=y_pw - y_err,
+                                    y_flat=y_flat,
+                                    y_mod=y_mod,
+                                    resid=y_flat - y_mod,
+                                    zero=np.zeros_like(x),
+                                    err_1u=y_err,
+                                    err_1l=-y_err,
+                                    err_2u=2.0 * y_err,
+                                    err_2l=-2.0 * y_err,
+                                )
                             )
-                            axs[0].errorbar(
-                                tms[trd][select],
-                                np.array(dat['prewhite'])[trd][select],
-                                yerr=np.array(dat['prewhite_err'])[trd][select],
-                                marker='o',
+
+                            # Top subplot (equivalent to axs[0], 12x4.5 inches -> ~1200x450 px)
+                            p0 = figure(
+                                width=1200,
+                                height=450,
+                                title=' '.join([pln, dtc, vst]),
+                                tools='save',
+                                toolbar_location='right',
+                            )
+                            p0.title.text_font_size = '20pt'
+                            p0.yaxis.axis_label = 'Flux [F_*]'
+                            p0.yaxis.axis_label_text_font_size = '20pt'
+                            p0.yaxis.major_label_text_font_size = '18pt'
+                            p0.xaxis.visible = (
+                                False  # Shared x-axis with hspace=0
+                            )
+
+                            # Gray errorbar + line + circles
+                            p0.line(
+                                'x',
+                                'y_pw',
+                                source=source,
+                                color='gray',
+                                line_alpha=0.2,
+                            )
+                            p0.scatter(
+                                'x',
+                                'y_pw',
+                                source=source,
+                                marker='circle',
                                 color='gray',
                                 alpha=0.2,
+                                size=6,
                             )
-                            axs[0].plot(
-                                tms[trd][select],
-                                np.array(dat['flatwht'])[trd][select],
-                                'o',
+                            p0.add_layout(
+                                Whisker(
+                                    source=source,
+                                    base='x',
+                                    upper='upper',
+                                    lower='lower',
+                                    line_color='gray',
+                                    line_alpha=0.2,
+                                    upper_head=None,
+                                    lower_head=None,
+                                )
+                            )
+
+                            # Blue circles & red dashed model
+                            p0.scatter(
+                                'x',
+                                'y_flat',
+                                source=source,
+                                marker='circle',
                                 color='blue',
                                 alpha=0.5,
+                                size=6,
                             )
-                            axs[0].plot(
-                                tms[trd][select],
-                                np.array(dat['lcmodel'])[trd][select],
-                                'r--',
+                            p0.line(
+                                'x',
+                                'y_mod',
+                                source=source,
+                                color='red',
+                                line_dash='dashed',
                             )
-                            axs[0].set_xlabel('Time [JD]', fontsize=20)
-                            axs[0].set_ylabel('Flux [$F_*$]', fontsize=20)
-                            axs[0].tick_params(axis='both', labelsize=18)
 
-                            axs[1].plot(
-                                tms[trd][select],
-                                np.array(dat['flatwht'])[trd][select]
-                                - np.array(dat['lcmodel'])[trd][select],
-                                'bo',
+                            # Bottom subplot (equivalent to axs[1], shared x_range)
+                            p1 = figure(
+                                width=1200,
+                                height=450,
+                                x_range=p0.x_range,
+                                tools='save',
+                                toolbar_location='right',
+                            )
+                            p1.xaxis.axis_label = 'Time [JD]'
+                            p1.xaxis.axis_label_text_font_size = '20pt'
+                            p1.xaxis.major_label_text_font_size = '18pt'
+                            p1.yaxis.major_label_text_font_size = '18pt'
+
+                            # Shaded 1-sigma and 2-sigma regions
+                            p1.varea(
+                                x='x',
+                                y1='err_1l',
+                                y2='err_1u',
+                                source=source,
+                                fill_color='gray',
+                                fill_alpha=0.2,
+                            )
+                            p1.varea(
+                                x='x',
+                                y1='err_2l',
+                                y2='err_2u',
+                                source=source,
+                                fill_color='gray',
+                                fill_alpha=0.2,
+                            )
+
+                            # Zero baseline & blue residual points
+                            p1.line(
+                                'x', 'zero', source=source, line_dash='dashed'
+                            )
+                            p1.scatter(
+                                'x',
+                                'resid',
+                                source=source,
+                                marker='circle',
+                                color='blue',
                                 alpha=0.5,
+                                size=6,
                             )
-                            axs[1].plot(
-                                tms[trd][select], tms[trd][select] * 0, '--'
-                            )
-                            axs[1].fill_between(
-                                tms[trd][select],
-                                -np.array(dat['prewhite_err'])[trd][select],
-                                np.array(dat['prewhite_err'])[trd][select],
-                                color='gray',
-                                alpha=0.2,
-                            )
-                            axs[1].fill_between(
-                                tms[trd][select],
-                                -2.0
-                                * np.array(dat['prewhite_err'])[trd][select],
-                                2.0
-                                * np.array(dat['prewhite_err'])[trd][select],
-                                color='gray',
-                                alpha=0.2,
-                            )
-                            axs[1].tick_params(axis='both', labelsize=18)
-                            save_plot_toscreen(fig, visitor)
+
+                            fig = column(p0, p1)
+                            save_bokeh_toscreen(fig, visitor)
                             fig = None
+
+                            # Corner plot (already Bokeh via bokorner)
                             mclbl = list(dat['mctrace'])
                             mcarr = np.array(
                                 [dat['mctrace'][k] for k in dat['mctrace']]
@@ -400,9 +486,9 @@ class WhiteLightSV(ExcaliburSV):
                                     0.675,
                                 ),
                                 labels=mclbl,
-                                label_kwargs={"fontsize": 20},
+                                # label_kwargs={'fontsize': 20},
                             )
-                            save_plot_toscreen(fig, visitor)
+                            save_bokeh_toscreen(fig, visitor)
                             fig = None
                             pass
                         pass
@@ -676,38 +762,112 @@ class SpectrumSV(ExcaliburSV):
                             )
                             for r in res
                         ]
-                        fig = plt.figure(figsize=(12, 9))
-                        gs = fig.add_gridspec(
-                            2, hspace=0, height_ratios=[24 / 3, 4 / 3]
+                        # 1. Create the top figure (equivalent to axs[0])
+                        p0 = figure(
+                            width=1200,
+                            height=770,  # Proportional to 24/28 of 900px
+                            title=" ".join([pln, vst]),
+                            tools="save",  # Restricts toolbar strictly to Save to Disk
                         )
-                        axs = gs.subplots(sharex=True, sharey=False)
-                        axs[0].set_title(' '.join([pln, vst]), fontsize=20)
+                        p0.title.text_font_size = "20pt"
+                        p0.xaxis.visible = False  # Hide top x-axis to match hspace=0 & sharex=True
+
+                        # 2. Create the bottom figure (equivalent to axs[1])
+                        p1 = figure(
+                            width=1200,
+                            height=130,  # Proportional to 4/28 of 900px
+                            x_range=p0.x_range,  # Links x-axes (sharex=True)
+                            tools="",
+                        )
+
+                        # Use Bokeh's default color cycle to match Matplotlib's auto-coloring per loop
+                        colors = Category10[10]
+
+                        # 3. Plot data across detectors/channels
                         for ndx, _ in enumerate(dtc):
-                            axs[0].errorbar(
-                                wave[ndx][cleanup[ndx]],
-                                spec[ndx][cleanup[ndx]] ** 2,
-                                yerr=err[ndx][cleanup[ndx]] ** 2
-                                + 2.0
-                                * err[ndx][cleanup[ndx]]
-                                * spec[ndx][cleanup[ndx]],
-                                marker='o',
+                            color = colors[ndx % len(colors)]
+                            mask = cleanup[ndx]
+
+                            # Top subplot data & error bar bounds
+                            x_clean = wave[ndx][mask]
+                            y_clean = spec[ndx][mask] ** 2
+                            y_err = (
+                                err[ndx][mask] ** 2
+                                + 2.0 * err[ndx][mask] * spec[ndx][mask]
+                            )
+
+                            source_top = ColumnDataSource(
+                                data=dict(
+                                    x=x_clean,
+                                    y=y_clean,
+                                    upper=y_clean + y_err,
+                                    lower=y_clean - y_err,
+                                )
+                            )
+
+                            # Scatter markers ('o', alpha=0.5)
+                            p0.scatter(
+                                x="x",
+                                y="y",
+                                source=source_top,
+                                marker="circle",
+                                size=8,
+                                color=color,
                                 alpha=0.5,
                             )
-                            axs[1].plot(wave[ndx], res[ndx], 'g^', alpha=0.5)
-                            axs[1].plot(
-                                wave[ndx][~cleanup[ndx]],
-                                res[ndx][~cleanup[ndx]],
-                                'rx',
-                                ms=10,
+
+                            # Error bars (Whiskers)
+                            whisker = Whisker(
+                                base="x",
+                                upper="upper",
+                                lower="lower",
+                                source=source_top,
+                                line_color=color,
+                                line_alpha=0.5,
+                                upper_head=None,  # Matplotlib default has no caps unless capsize is set
+                                lower_head=None,
                             )
-                            pass
-                        axs[0].set_ylabel('($r_p$ / $R_*$)$^2$', fontsize=20)
-                        axs[0].tick_params(axis='both', labelsize=18)
-                        axs[1].tick_params(axis='both', labelsize=18)
-                        axs[1].set_ylabel(r'$\Delta_{LC}$', fontsize=20)
-                        axs[1].set_xlabel(r'Wavelength [$\mu$m]', fontsize=20)
-                        save_plot_toscreen(fig, visitor)
-                        fig = None
+                            p0.add_layout(whisker)
+
+                            # Bottom subplot: all points ('g^', alpha=0.5)
+                            p1.scatter(
+                                x=wave[ndx],
+                                y=res[ndx],
+                                marker="triangle",
+                                size=8,
+                                color="green",
+                                alpha=0.5,
+                            )
+
+                            # Bottom subplot: rejected points ('rx', ms=10)
+                            p1.scatter(
+                                x=wave[ndx][~mask],
+                                y=res[ndx][~mask],
+                                marker="x",
+                                size=10,
+                                color="red",
+                            )
+
+                            # 4. Styling & LaTeX Labels (Bokeh 3+ supports $$...$$ natively)
+                            p0.yaxis.axis_label = r"$$(r_p / R_*)^2$$"
+                            p0.yaxis.axis_label_text_font_size = "20pt"
+                            p0.yaxis.major_label_text_font_size = "18pt"
+
+                            p1.yaxis.axis_label = r"$$\Delta_{LC}$$"
+                            p1.yaxis.axis_label_text_font_size = "20pt"
+                            p1.yaxis.major_label_text_font_size = "18pt"
+
+                            p1.xaxis.axis_label = (
+                                r"$$\text{Wavelength } [\mu\text{m}]$$"
+                            )
+                            p1.xaxis.axis_label_text_font_size = "20pt"
+                            p1.xaxis.major_label_text_font_size = "18pt"
+
+                            # 5. Stack figures vertically with zero spacing (equivalent to hspace=0)
+                            layout = column(p0, p1, spacing=0)
+
+                            # Display or export (replaces save_plot_toscreen)
+                            save_bokeh_toscreen(layout, visitor)
                         # Separate photon noise comparison.
                         for ndx, detector_name in enumerate(dtc):
                             visit_data = self['data'][pln][detector_name][vst]
