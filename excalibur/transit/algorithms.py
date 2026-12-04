@@ -189,7 +189,7 @@ class WhiteLight(dawgie.Algorithm):
         '''__init__ ds'''
         self._version_ = trncore.wlversion()
         self._type = 'transit'
-        self._nrm = nrm
+        self.__nrm = nrm
         self.__fin = sysalg.Finalize()
         self.__rt = rtalg.Autofill()
         self.__out = [trnstates.WhiteLightSV(fltr) for fltr in fltrs]
@@ -215,7 +215,7 @@ class WhiteLight(dawgie.Algorithm):
         '''Output State Vectors: transit.whitelight'''
         return self.__out
 
-    def run(self, ds, ps):
+    def run(self, ds, ps, verbose=False, debug=False):
         '''Top level algorithm call'''
 
         runtime = self.__rt.sv_as_dict()['status']
@@ -303,18 +303,18 @@ class WhiteLight(dawgie.Algorithm):
         # for fltr in ['HST-WFC3-IR-G141-SCAN']:
         for fltr in self.__rt.sv_as_dict()['status']['allowed_filter_names']:
             update = False
-            nrm = self._nrm.sv_as_dict()[fltr]
-            vnrm, snrm = checksv(nrm)
+            nrm = self.__nrm.sv_as_dict()[fltr]
+            vnrm, snrm = checksv(nrm)            
             if vnrm and vfin:
                 log.info('--< %s WHITELIGHT: %s >--', self._type.upper(), fltr)
-                # GMR: Cleaning up runtime
-                # Breaking everything else but JWST
                 update = self._whitelight(
                     nrm,
                     fin,
                     rnt,
                     self.__out[fltrs.index(fltr)],
                     fltr,
+                    verbose=verbose,
+                    debug=debug,
                 )
                 pass
             else:
@@ -350,7 +350,7 @@ class WhiteLight(dawgie.Algorithm):
         )
         return wl
 
-    def _whitelight(self, nrm, fin, rnt, out, fltr):
+    def _whitelight(self, nrm, fin, rnt, out, fltr, verbose=False, debug=False):
         '''Core code call'''
 
         if 'Spitzer' in fltr:
@@ -363,8 +363,8 @@ class WhiteLight(dawgie.Algorithm):
                 fin,
                 rnt,
                 out,
-                verbose=False,
-                debug=False,
+                verbose=verbose,
+                debug=debug,
             )
         else:
             wl = trncore.whitelight(

@@ -123,6 +123,7 @@ def load_sv(nms, trg, rid, xcd, svroot=False):
     algomod = importlib.import_module('excalibur.' + strtask + '.algorithms')
     algo = getattr(algomod, stralgo)
     alg = algo()
+    
     for s in alg.state_vectors():
         dawgie.db.connect(alg, taskmod.task(strtask, 0, rid, trg), trg).load(
             dawgie.SV_REF(taskmod.task, alg, s)
