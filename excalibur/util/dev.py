@@ -227,17 +227,21 @@ class TfyfTl:
         log.info('%s', yo)
         pass
 
-    def add_table(self, clabels=[], rows=0):
+    def add_table(self, clabels=None, rows=0):
         '''
         GMR
         '''
+        if clabels is None:
+            clabels = [''] * rows
+        self.clabels = clabels
 
-        class openbar:
+        class OpenBar:
             '''
             GMR
             '''
 
-            class get_cell:
+            # Heritage code shame:
+            class get_cell:  # pylint: disable=invalid-name
                 '''
                 GMR
                 '''
@@ -255,11 +259,26 @@ class TfyfTl:
                     log.info('%s', happyhour)
                     pass
 
+                def bull(self, sh, it):
+                    '''
+                    GMR
+                    '''
+                    self.clabels = sh + it
+                    pass
+
+                pass
+
+            def troll(self):
+                '''CI'''
+                pass
+
+            def gnome(self):
+                '''CI'''
                 pass
 
             pass
 
-        return openbar()
+        return OpenBar()
 
     def add_image(self, chit: str, chat: str, bff):
         '''

@@ -204,7 +204,7 @@ class WhiteLight(dawgie.Algorithm):
         '''Input State Vectors: transit.normalization, system.finalize'''
         return (
             [
-                dawgie.ALG_REF(fetch('excalibur.transit').task, self._nrm),
+                dawgie.ALG_REF(fetch('excalibur.transit').task, self.__nrm),
                 dawgie.ALG_REF(sys.task, self.__fin),
             ]
             + self.__rt.trigger(self._type)
@@ -259,7 +259,7 @@ class WhiteLight(dawgie.Algorithm):
 
                     update = False
                     try:
-                        nrm = self._nrm.sv_as_dict()[fltr]
+                        nrm = self.__nrm.sv_as_dict()[fltr]
                     except KeyError:
                         break
                     vnrm, snrm = checksv(nrm)
