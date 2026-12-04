@@ -84,7 +84,8 @@ pymclog.setLevel(logging.ERROR)
 
 dctxt = None
 ctxt = None
-ssc = syscore.ssconstants()    
+ssc = syscore.ssconstants()
+
 
 # GMR: Gregoire s legacy
 def LogLikelihood(inputs):
@@ -2230,7 +2231,7 @@ def jwstwl(
 
                     # INSTRUMENT MODEL - ALWAYS LAST
                     # GMR: T0 SHOULD HAVE BEEN NAILED DOWN BY NOW BUT NOT RS
-                    # BOOSTING TO 4 
+                    # BOOSTING TO 4
                     selectfit = np.abs(np.array(whtsep)) > (1.0 + 4 * rpors)
                     nodeshape.append(int(rtp['transit_imo'].value()))
 
@@ -4805,7 +4806,7 @@ def orbital(*whiteparams):
         else:
             smm = ctxt.sma / lcnodes[3] / ssc['Rsun/AU']
             pass
-            
+
         omz, _pmph = tm.time2z(
             ctxt.time,
             t2zinc,

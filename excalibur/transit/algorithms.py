@@ -304,7 +304,7 @@ class WhiteLight(dawgie.Algorithm):
         for fltr in self.__rt.sv_as_dict()['status']['allowed_filter_names']:
             update = False
             nrm = self.__nrm.sv_as_dict()[fltr]
-            vnrm, snrm = checksv(nrm)            
+            vnrm, snrm = checksv(nrm)
             if vnrm and vfin:
                 log.info('--< %s WHITELIGHT: %s >--', self._type.upper(), fltr)
                 update = self._whitelight(

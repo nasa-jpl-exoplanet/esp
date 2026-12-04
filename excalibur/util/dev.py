@@ -123,7 +123,7 @@ def load_sv(nms, trg, rid, xcd, svroot=False):
     algomod = importlib.import_module('excalibur.' + strtask + '.algorithms')
     algo = getattr(algomod, stralgo)
     alg = algo()
-    
+
     for s in alg.state_vectors():
         dawgie.db.connect(alg, taskmod.task(strtask, 0, rid, trg), trg).load(
             dawgie.SV_REF(taskmod.task, alg, s)
@@ -231,29 +231,35 @@ class TfyfTl:
         '''
         GMR
         '''
+
         class openbar:
             '''
             GMR
             '''
+
             class get_cell:
                 '''
                 GMR
                 '''
+
                 def __init__(self, a: int, b: int):
                     '''
                     GMR
                     '''
                     pass
+
                 def add_primitive(self, happyhour):
                     '''
                     GMR
                     '''
                     log.info('%s', happyhour)
                     pass
+
                 pass
+
             pass
+
         return openbar()
-        
 
     def add_image(self, chit: str, chat: str, bff):
         '''
