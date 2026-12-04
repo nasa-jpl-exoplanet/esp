@@ -372,11 +372,17 @@ class WhiteLightSV(ExcaliburSV):
                             p0.yaxis.axis_label = 'Flux [F_*]'
                             p0.yaxis.axis_label_text_font_size = '20pt'
                             p0.yaxis.major_label_text_font_size = '18pt'
-                            p0.xaxis.visible = False  # Shared x-axis with hspace=0
-                            
+                            p0.xaxis.visible = (
+                                False  # Shared x-axis with hspace=0
+                            )
+
                             # Gray errorbar + line + circles
                             p0.line(
-                                'x', 'y_pw', source=source, color='gray', line_alpha=0.2
+                                'x',
+                                'y_pw',
+                                source=source,
+                                color='gray',
+                                line_alpha=0.2,
                             )
                             p0.scatter(
                                 'x',
@@ -462,14 +468,16 @@ class WhiteLightSV(ExcaliburSV):
                                 alpha=0.5,
                                 size=6,
                             )
-                            
+
                             fig = column(p0, p1)
                             save_bokeh_toscreen(fig, visitor)
                             fig = None
-                            
+
                             # Corner plot (already Bokeh via bokorner)
                             mclbl = list(dat['mctrace'])
-                            mcarr = np.array([dat['mctrace'][k] for k in dat['mctrace']])
+                            mcarr = np.array(
+                                [dat['mctrace'][k] for k in dat['mctrace']]
+                            )
                             fig = corner.corner(
                                 mcarr.T,
                                 quantiles=[0.16, 0.5, 0.84],
@@ -478,7 +486,7 @@ class WhiteLightSV(ExcaliburSV):
                                     0.675,
                                 ),
                                 labels=mclbl,
-                                #label_kwargs={'fontsize': 20},
+                                # label_kwargs={'fontsize': 20},
                             )
                             save_bokeh_toscreen(fig, visitor)
                             fig = None
@@ -771,20 +779,23 @@ class SpectrumSV(ExcaliburSV):
                             x_range=p0.x_range,  # Links x-axes (sharex=True)
                             tools="",
                         )
-                        
+
                         # Use Bokeh's default color cycle to match Matplotlib's auto-coloring per loop
                         colors = Category10[10]
-                        
+
                         # 3. Plot data across detectors/channels
                         for ndx, _ in enumerate(dtc):
                             color = colors[ndx % len(colors)]
                             mask = cleanup[ndx]
-                            
+
                             # Top subplot data & error bar bounds
                             x_clean = wave[ndx][mask]
                             y_clean = spec[ndx][mask] ** 2
-                            y_err = err[ndx][mask] ** 2 + 2.0 * err[ndx][mask] * spec[ndx][mask]
-                            
+                            y_err = (
+                                err[ndx][mask] ** 2
+                                + 2.0 * err[ndx][mask] * spec[ndx][mask]
+                            )
+
                             source_top = ColumnDataSource(
                                 data=dict(
                                     x=x_clean,
@@ -793,7 +804,7 @@ class SpectrumSV(ExcaliburSV):
                                     lower=y_clean - y_err,
                                 )
                             )
-                            
+
                             # Scatter markers ('o', alpha=0.5)
                             p0.scatter(
                                 x="x",
@@ -804,7 +815,7 @@ class SpectrumSV(ExcaliburSV):
                                 color=color,
                                 alpha=0.5,
                             )
-                            
+
                             # Error bars (Whiskers)
                             whisker = Whisker(
                                 base="x",
@@ -817,7 +828,7 @@ class SpectrumSV(ExcaliburSV):
                                 lower_head=None,
                             )
                             p0.add_layout(whisker)
-                            
+
                             # Bottom subplot: all points ('g^', alpha=0.5)
                             p1.scatter(
                                 x=wave[ndx],
@@ -827,7 +838,7 @@ class SpectrumSV(ExcaliburSV):
                                 color="green",
                                 alpha=0.5,
                             )
-                            
+
                             # Bottom subplot: rejected points ('rx', ms=10)
                             p1.scatter(
                                 x=wave[ndx][~mask],
@@ -836,23 +847,25 @@ class SpectrumSV(ExcaliburSV):
                                 size=10,
                                 color="red",
                             )
-                            
+
                             # 4. Styling & LaTeX Labels (Bokeh 3+ supports $$...$$ natively)
                             p0.yaxis.axis_label = r"$$(r_p / R_*)^2$$"
                             p0.yaxis.axis_label_text_font_size = "20pt"
                             p0.yaxis.major_label_text_font_size = "18pt"
-                            
+
                             p1.yaxis.axis_label = r"$$\Delta_{LC}$$"
                             p1.yaxis.axis_label_text_font_size = "20pt"
                             p1.yaxis.major_label_text_font_size = "18pt"
-                            
-                            p1.xaxis.axis_label = r"$$\text{Wavelength } [\mu\text{m}]$$"
+
+                            p1.xaxis.axis_label = (
+                                r"$$\text{Wavelength } [\mu\text{m}]$$"
+                            )
                             p1.xaxis.axis_label_text_font_size = "20pt"
                             p1.xaxis.major_label_text_font_size = "18pt"
-                            
+
                             # 5. Stack figures vertically with zero spacing (equivalent to hspace=0)
                             layout = column(p0, p1, spacing=0)
-                            
+
                             # Display or export (replaces save_plot_toscreen)
                             save_bokeh_toscreen(layout, visitor)
                         # Separate photon noise comparison.

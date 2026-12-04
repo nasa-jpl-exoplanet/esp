@@ -2,6 +2,7 @@
 
 originally authored by Gemini
 '''
+
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from bokeh.layouts import gridplot
@@ -86,16 +87,20 @@ def hist2d_bokeh(
     H2[-2, 1] = H[-1, 0]
     H2[-2, -2] = H[-1, -1]
 
-    X2 = np.concatenate([
-        X1[0] + np.array([-2, -1]) * np.diff(X1[:2]),
-        X1,
-        X1[-1] + np.array([1, 2]) * np.diff(X1[-2:]),
-    ])
-    Y2 = np.concatenate([
-        Y1[0] + np.array([-2, -1]) * np.diff(Y1[:2]),
-        Y1,
-        Y1[-1] + np.array([1, 2]) * np.diff(Y1[-2:]),
-    ])
+    X2 = np.concatenate(
+        [
+            X1[0] + np.array([-2, -1]) * np.diff(X1[:2]),
+            X1,
+            X1[-1] + np.array([1, 2]) * np.diff(X1[-2:]),
+        ]
+    )
+    Y2 = np.concatenate(
+        [
+            Y1[0] + np.array([-2, -1]) * np.diff(Y1[:2]),
+            Y1,
+            Y1[-1] + np.array([1, 2]) * np.diff(Y1[-2:]),
+        ]
+    )
 
     # 1. Scatter points (either all points or only those outside the lowest contour)
     if plot_datapoints:
@@ -133,7 +138,9 @@ def hist2d_bokeh(
         if fill_contours:
             n_bands = len(contour_levels) - 1
             alphas = np.linspace(0.15, 0.75, n_bands)
-            c_kwargs["fill_color"] = [f"{color}{int(a * 255):02x}" for a in alphas]
+            c_kwargs["fill_color"] = [
+                f"{color}{int(a * 255):02x}" for a in alphas
+            ]
         if contour_kwargs:
             c_kwargs.update(contour_kwargs)
 
@@ -217,7 +224,7 @@ def corner(
                 width=w,
                 height=h,
                 x_range=x_ranges[j],
-                #y_range=None if is_diag else y_ranges[i],
+                # y_range=None if is_diag else y_ranges[i],
                 tools="save",
                 active_drag=None,
                 active_scroll=None,
@@ -260,7 +267,9 @@ def corner(
                 step_x = np.repeat(edges, 2)[1:-1]
                 step_y = np.repeat(n_hist, 2)
                 p.line(step_x, step_y, line_color=color, line_width=1.8)
-                p.varea(x=step_x, y1=0, y2=step_y, fill_color=color, fill_alpha=0.12)
+                p.varea(
+                    x=step_x, y1=0, y2=step_y, fill_color=color, fill_alpha=0.12
+                )
                 p.y_range.start = 0
                 p.y_range.end = n_hist.max() * 1.15
 
@@ -341,8 +350,10 @@ def corner(
             grid[i][j] = p
     return gridplot(grid, merge_tools=True, toolbar_location="right")
 
+
 if __name__ == "main":
     from bokeh.io import show
+
     rng = np.random.default_rng(42)
     mean = [0.0, 2.5, -1.0]
     cov = [
