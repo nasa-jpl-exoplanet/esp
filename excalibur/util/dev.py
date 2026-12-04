@@ -218,6 +218,7 @@ class TfyfTl:
         '''
         GMR
         '''
+        self.clabels = []
         pass
 
     def add_declaration(self, yo: str):
