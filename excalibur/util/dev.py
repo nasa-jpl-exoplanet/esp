@@ -265,7 +265,7 @@ class TfyfTl:
                     '''
                     GMR
                     '''
-                    self.bull = self.bs + sh + it
+                    self.bs = sh + it
                     pass
 
                 pass
