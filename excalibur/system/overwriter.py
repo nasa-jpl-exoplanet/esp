@@ -144,7 +144,7 @@ def ppar():
             'period_uperr': 0.000000079,
             'period_lowerr': -0.000000079,
             'period_ref': 'https://doi.org/10.3847/2041-8213/ad7fef',
-            't0': 60143.426715030124,
+            't0': 60143.42533520679,
             't0_uperr': 0.00000358,
             't0_lowerr': -0.00000358,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
@@ -253,7 +253,7 @@ def ppar():
         'T*_lowerr': -90,
         'T*_ref': 'Southworth et al. 2012',
         "b": {
-            't0': 53979.428796630375,
+            't0': 59729.20350095645,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
@@ -432,7 +432,7 @@ def ppar():
     }
     overwrite["K2-18"] = {
         "b": {
-            't0': 59964.9733345655,
+            't0': 59964.964906120615,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
@@ -721,7 +721,7 @@ def ppar():
     # 08/13/2025 : update planet b's parameters to the Cadieux et al. 2025 parameters
     overwrite['L 98-59'] = {
         'b': {
-            't0': 58365.66959499828,
+            't0': 58365.669587873395,
             't0_uperr': 0.000156,
             't0_lowerr': -0.000156,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
@@ -834,7 +834,7 @@ def ppar():
     }
     overwrite["LTT 9779"] = {
         "b": {
-            't0': 59042.80587974814,
+            't0': 59042.80589667516,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
@@ -848,7 +848,7 @@ def ppar():
     }
     overwrite["NGTS-2"] = {
         "b": {
-            't0': 57758.59838882258,
+            't0': 57758.598284826985,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
@@ -981,6 +981,12 @@ def ppar():
         'dist_units': '[pc]',
         'dist_ref': 'Gaia EDR3',
     }
+    overwrite["TOI-3884"] = {
+        "b": {
+            't0': 59556.01378495189,
+            't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
+        },
+    }
     overwrite['TOI-4342'] = {
         'FEH*': -0.090,
         'FEH*_uperr': 0.25,
@@ -990,13 +996,13 @@ def ppar():
     }
     overwrite["TOI-451"] = {
         "c": {
-            't0': 60314.13694222666,
+            't0': 60314.13683394936,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
     overwrite["TOI-561"] = {
         "b": {
-            't0': 59317.25107412687,
+            't0': 59317.25146059539,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
@@ -1039,7 +1045,7 @@ def ppar():
     }
     overwrite["TrES-4"] = {
         "b": {
-            't0': 54230.404254619934,
+            't0': 54230.40432134457,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
@@ -1127,7 +1133,7 @@ def ppar():
     }
     overwrite["WASP-121"] = {
         "b": {
-            't0': 56635.20597135189,
+            't0': 56635.20596909792,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
             "Spitzer_IRAC1_subarray": [
                 0.35343787303428653,
@@ -1145,13 +1151,13 @@ def ppar():
     }
     overwrite["WASP-127"] = {
         "b": {
-            't0': 56776.11898136466,
+            't0': 56776.11891538598,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }
     overwrite["WASP-131"] = {
         "b": {
-            't0': 58281.75471527544,
+            't0': 58281.754714213654,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }
@@ -1189,13 +1195,13 @@ def ppar():
     }
     overwrite["WASP-15"] = {
         "b": {
-            't0': 54584.20027688241,
+            't0': 54584.200316036186,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }
     overwrite["WASP-17"] = {
         "b": {
-            't0': 54592.29866846647,
+            't0': 54592.29874133629,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }
@@ -1223,7 +1229,7 @@ def ppar():
         'T*_lowerr': -150,
         'T*_ref': 'Hellier et al. 2019',
         "b": {
-            't0': 58321.3618423924,
+            't0': 58321.361858228855,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
@@ -1277,13 +1283,13 @@ def ppar():
     }
     overwrite["WASP-39"] = {
         "b": {
-            't0': 55342.45301066264,
+            't0': 55342.45297201673,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }
     overwrite['WASP-43'] = {
         "b": {
-            't0': 55934.28820672753,
+            't0': 55934.2882033887,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
             "Spitzer_IRAC1_subarray": [
                 0.5214015151262713,
@@ -1301,7 +1307,7 @@ def ppar():
     }
     overwrite["WASP-52"] = {
         "b": {
-            't0': 55793.172229748496,
+            't0': 55793.17223474607,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
             "Spitzer_IRAC1_subarray": [
                 0.4542826787797213,
@@ -1317,22 +1323,16 @@ def ppar():
             ],
         }
     }
-    overwrite["WASP-76"] = {
+    overwrite["WASP-63"] = {
         "b": {
-            't0': 57359.78985471592,
+            't0': 55921.14129777076,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
-            "Spitzer_IRAC1_subarray": [
-                0.37508785151968,
-                -0.15123541065822635,
-                0.07733376118565834,
-                -0.018551329687575616,
-            ],
-            "Spitzer_IRAC2_subarray": [
-                0.3503514529020057,
-                -0.20455423732189046,
-                0.13804368117965113,
-                -0.040335740501177636,
-            ],
+        }
+    }
+    overwrite["WASP-69"] = {
+        "b": {
+            't0': 55748.32980162427,
+            't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }
     overwrite["WASP-74"] = {
@@ -1348,6 +1348,24 @@ def ppar():
                 -0.2125028155143125,
                 0.13938377401131619,
                 -0.03911691640241164,
+            ],
+        }
+    }
+    overwrite["WASP-76"] = {
+        "b": {
+            't0': 57359.7898722935,
+            't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
+            "Spitzer_IRAC1_subarray": [
+                0.37508785151968,
+                -0.15123541065822635,
+                0.07733376118565834,
+                -0.018551329687575616,
+            ],
+            "Spitzer_IRAC2_subarray": [
+                0.3503514529020057,
+                -0.20455423732189046,
+                0.13804368117965113,
+                -0.040335740501177636,
             ],
         }
     }
@@ -1369,7 +1387,7 @@ def ppar():
     }
     overwrite["WASP-94"] = {
         "b": {
-            't0': 56415.908415982085,
+            't0': 56415.90845422307,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }
@@ -1391,7 +1409,7 @@ def ppar():
     }
     overwrite["WASP-96"] = {
         "b": {
-            't0': 56257.55344664749,
+            't0': 56257.55360377851,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }

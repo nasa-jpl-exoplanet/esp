@@ -20,6 +20,7 @@ ndctx = {
     'period': None,  # period (to be cleaned up we have orbp)
     'ref_IM': None,  # zero of x axis for IM formulation
     'selectfit': None,  # valid data point selection
+    'sma': None,  # semi major non-norm
     'smaors': None,  # semi major (to be cleaned up we have orbp)
     'time': None,  # time of samples
     'tmjd': None,  # mid transit time (to be cleaned up we have orbp)

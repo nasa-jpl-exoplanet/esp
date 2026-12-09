@@ -48,6 +48,7 @@ def ssconstants(mks=False, cgs=False):
         pass
     else:
         # hopefully never gets here (mks or cgs should be specified)
+        # GMR: We are actually heavily using this in transit lol
         ssc = {
             'Rjup/Rsun': 1.0276268506540176e-1,
             'Rsun/AU': 4.650467260962158e-3,

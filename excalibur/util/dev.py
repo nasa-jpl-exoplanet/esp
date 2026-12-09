@@ -123,6 +123,7 @@ def load_sv(nms, trg, rid, xcd, svroot=False):
     algomod = importlib.import_module('excalibur.' + strtask + '.algorithms')
     algo = getattr(algomod, stralgo)
     alg = algo()
+
     for s in alg.state_vectors():
         dawgie.db.connect(alg, taskmod.task(strtask, 0, rid, trg), trg).load(
             dawgie.SV_REF(taskmod.task, alg, s)
@@ -210,12 +211,14 @@ def planetkeys(inl):
 class TfyfTl:
     '''
     GMR:If it quacks like a dawgie.visitor
+    GMR:Even for a table
     '''
 
     def __init__(self):
         '''
         GMR
         '''
+        self.clabels = []
         pass
 
     def add_declaration(self, yo: str):
@@ -224,6 +227,60 @@ class TfyfTl:
         '''
         log.info('%s', yo)
         pass
+
+    def add_table(self, clabels=None, rows=0):
+        '''
+        GMR
+        '''
+        if clabels is None:
+            clabels = [''] * rows
+        self.clabels = clabels
+
+        class OpenBar:
+            '''
+            GMR
+            '''
+
+            # Heritage code shame:
+            class get_cell:  # pylint: disable=invalid-name
+                '''
+                GMR
+                '''
+
+                def __init__(self, a: int, b: int):
+                    '''
+                    GMR
+                    '''
+                    self.bs = a + b
+                    pass
+
+                def add_primitive(self, happyhour):
+                    '''
+                    GMR
+                    '''
+                    log.info('%s', happyhour)
+                    pass
+
+                def bull(self, sh, it):
+                    '''
+                    GMR
+                    '''
+                    self.bs = sh + it
+                    pass
+
+                pass
+
+            def troll(self):
+                '''CI'''
+                pass
+
+            def gnome(self):
+                '''CI'''
+                pass
+
+            pass
+
+        return OpenBar()
 
     def add_image(self, chit: str, chat: str, bff):
         '''
