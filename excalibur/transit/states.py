@@ -26,7 +26,7 @@ from excalibur.util.plotters import (
 )
 from excalibur.util.svs import ExcaliburSV
 
-from bokeh.layouts import column
+from bokeh.layouts import gridplot
 from bokeh.models import ColumnDataSource, Whisker
 from bokeh.palettes import Category10, Category10_10
 from bokeh.plotting import figure, show
@@ -369,7 +369,7 @@ class WhiteLightSV(ExcaliburSV):
                             p0 = figure(
                                 title=' '.join([pln, dtc, vst]),
                                 tools='save',
-                                toolbar_location='right',
+                                toolbar_location=None,
                                 min_border_bottom=0,
                                 **panel,
                             )
@@ -442,12 +442,14 @@ class WhiteLightSV(ExcaliburSV):
                                 color='blue',
                                 alpha=0.5,
                             )
-
                             apj_style(p0)
                             apj_style(p1)
-                            save_bokeh_toscreen(
-                                column(p0, p1, spacing=0), visitor
+                            grid = gridplot(
+                                [[p0], [p1]],
+                                toolbar_location='right',
                             )
+                            grid.spacing = 0
+                            save_bokeh_toscreen(grid, visitor)
 
                             # Corner plot (already Bokeh via bokorner)
                             fig = corner.corner(
@@ -735,11 +737,13 @@ class SpectrumSV(ExcaliburSV):
                             height=400,
                             title=" ".join([pln, vst]),
                             tools="save",
+                            toolbar_location=None,
                         )
                         p1 = figure(
                             width=680,
                             height=110,
                             x_range=p0.x_range,
+                            tools="",
                             toolbar_location=None,
                         )
                         p0.xaxis.visible = False  # shared x with p1
@@ -780,7 +784,11 @@ class SpectrumSV(ExcaliburSV):
                         p1.xaxis.axis_label = "Wavelength [µm]"
                         apj_style(p0)
                         apj_style(p1)
-                        save_bokeh_toscreen(column(p0, p1, spacing=0), visitor)
+                        grid = gridplot(
+                            [[p0], [p1]],
+                            toolbar_location='right',
+                        )
+                        save_bokeh_toscreen(grid, visitor)
 
                         # Separate photon noise comparison.
                         for ndx, detector_name in enumerate(dtc):
