@@ -28,7 +28,7 @@ from excalibur.util.svs import ExcaliburSV
 
 from bokeh.layouts import column
 from bokeh.models import ColumnDataSource, Whisker
-from bokeh.palettes import Category10
+from bokeh.palettes import Category10, Category10_10
 from bokeh.plotting import figure, show
 
 import numpy as np
@@ -724,112 +724,49 @@ class SpectrumSV(ExcaliburSV):
                             )
                             for r in res
                         ]
-                        # 1. Create the top figure (equivalent to axs[0])
+                        # Main figure: depth+residuals, all detectors overlaid.
                         p0 = figure(
-                            width=1200,
-                            height=770,  # Proportional to 24/28 of 900px
+                            width=680,
+                            height=400,
                             title=" ".join([pln, vst]),
-                            tools="save",  # Restricts toolbar strictly to Save to Disk
+                            tools="save",
                         )
-                        p0.title.text_font_size = "20pt"
-                        p0.xaxis.visible = False  # Hide top x-axis to match hspace=0 & sharex=True
-
-                        # 2. Create the bottom figure (equivalent to axs[1])
                         p1 = figure(
-                            width=1200,
-                            height=130,  # Proportional to 4/28 of 900px
-                            x_range=p0.x_range,  # Links x-axes (sharex=True)
-                            tools="",
+                            width=680,
+                            height=110,
+                            x_range=p0.x_range,
+                            toolbar_location=None,
                         )
-
-                        # Use Bokeh's default color cycle to match Matplotlib's auto-coloring per loop
-                        colors = Category10[10]
-
-                        # 3. Plot data across detectors/channels
-                        for ndx, _ in enumerate(dtc):
-                            color = colors[ndx % len(colors)]
+                        p0.xaxis.visible = False  # shared x with p1
+                        for ndx, color in zip(range(len(dtc)), Category10_10):
                             mask = cleanup[ndx]
-
-                            # Top subplot data & error bar bounds
-                            x_clean = wave[ndx][mask]
-                            y_clean = spec[ndx][mask] ** 2
-                            y_err = (
+                            x = wave[ndx][mask]
+                            y = spec[ndx][mask] ** 2
+                            dy = (
                                 err[ndx][mask] ** 2
                                 + 2.0 * err[ndx][mask] * spec[ndx][mask]
                             )
-
-                            source_top = ColumnDataSource(
-                                data=dict(
-                                    x=x_clean,
-                                    y=y_clean,
-                                    upper=y_clean + y_err,
-                                    lower=y_clean - y_err,
-                                )
+                            p0.segment(
+                                x0=x, y0=y - dy, x1=x, y1=y + dy,
+                                color=color, alpha=0.5,
                             )
-
-                            # Scatter markers ('o', alpha=0.5)
-                            p0.scatter(
-                                x="x",
-                                y="y",
-                                source=source_top,
-                                marker="circle",
-                                size=8,
-                                color=color,
-                                alpha=0.5,
-                            )
-
-                            # Error bars (Whiskers)
-                            whisker = Whisker(
-                                base="x",
-                                upper="upper",
-                                lower="lower",
-                                source=source_top,
-                                line_color=color,
-                                line_alpha=0.5,
-                                upper_head=None,  # Matplotlib default has no caps unless capsize is set
-                                lower_head=None,
-                            )
-                            p0.add_layout(whisker)
-
-                            # Bottom subplot: all points ('g^', alpha=0.5)
+                            p0.scatter(x=x, y=y, size=4, color=color, alpha=0.5)
                             p1.scatter(
-                                x=wave[ndx],
-                                y=res[ndx],
-                                marker="triangle",
-                                size=8,
-                                color="green",
-                                alpha=0.5,
+                                x=wave[ndx], y=res[ndx],
+                                marker="triangle", size=4,
+                                color="green", alpha=0.5,
                             )
-
-                            # Bottom subplot: rejected points ('rx', ms=10)
                             p1.scatter(
-                                x=wave[ndx][~mask],
-                                y=res[ndx][~mask],
-                                marker="x",
-                                size=10,
-                                color="red",
+                                x=wave[ndx][~mask], y=res[ndx][~mask],
+                                marker="x", size=5, color="red",
                             )
+                        p0.yaxis.axis_label = r"$$(r_p / R_*)^2$$"
+                        p1.yaxis.axis_label = r"$$\Delta_{\mathrm{LC}}$$"
+                        p1.xaxis.axis_label = "Wavelength [µm]"
+                        apj_style(p0)
+                        apj_style(p1)
+                        save_bokeh_toscreen(column(p0, p1, spacing=0), visitor)
 
-                            # 4. Styling & LaTeX Labels (Bokeh 3+ supports $$...$$ natively)
-                            p0.yaxis.axis_label = r"$$(r_p / R_*)^2$$"
-                            p0.yaxis.axis_label_text_font_size = "20pt"
-                            p0.yaxis.major_label_text_font_size = "18pt"
-
-                            p1.yaxis.axis_label = r"$$\Delta_{LC}$$"
-                            p1.yaxis.axis_label_text_font_size = "20pt"
-                            p1.yaxis.major_label_text_font_size = "18pt"
-
-                            p1.xaxis.axis_label = (
-                                r"$$\text{Wavelength } [\mu\text{m}]$$"
-                            )
-                            p1.xaxis.axis_label_text_font_size = "20pt"
-                            p1.xaxis.major_label_text_font_size = "18pt"
-
-                            # 5. Stack figures vertically with zero spacing (equivalent to hspace=0)
-                            layout = column(p0, p1, spacing=0)
-
-                            # Display or export (replaces save_plot_toscreen)
-                            save_bokeh_toscreen(layout, visitor)
                         # Separate photon noise comparison.
                         for ndx, detector_name in enumerate(dtc):
                             visit_data = self['data'][pln][detector_name][vst]
@@ -857,34 +794,33 @@ class SpectrumSV(ExcaliburSV):
                             if not np.any(keep):
                                 continue
 
-                            fig, ax = plt.subplots(figsize=(10, 6))
-                            ax.errorbar(
-                                wavelength[keep],
-                                depth[keep] * 1e6,
-                                yerr=assigned_error[keep] * 1e6,
-                                fmt='none',
-                                ecolor='red',
-                                elinewidth=2,
-                                alpha=0.7,
-                                label='Pipeline uncertainty',
+                            title = f'{pln} — {detector_name} visit {vst}'
+                            x = wavelength[keep]
+                            y = depth[keep] * 1e6
+                            sig_pipe = assigned_error[keep] * 1e6
+                            sig_phot = photon_error[keep] * 1e6
+
+                            p = figure(width=680, height=400, title=title, tools="save")
+                            p.segment(
+                                x0=x, y0=y - sig_pipe, x1=x, y1=y + sig_pipe,
+                                color="red", alpha=0.7, line_width=2,
+                                legend_label="Pipeline uncertainty",
                             )
-                            ax.errorbar(
-                                wavelength[keep],
-                                depth[keep] * 1e6,
-                                yerr=photon_error[keep] * 1e6,
-                                fmt='o',
-                                markersize=3,
-                                color='black',
-                                ecolor='black',
-                                elinewidth=2,
-                                label='Estimated photon noise',
+                            p.segment(
+                                x0=x, y0=y - sig_phot, x1=x, y1=y + sig_phot,
+                                color="black", line_width=2,
+                                legend_label="Estimated photon noise",
                             )
-                            ax.set_title(f'{pln} — {detector_name} visit {vst}')
-                            ax.set_xlabel('Wavelength [µm]')
-                            ax.set_ylabel('Transit depth [ppm]')
-                            ax.legend()
-                            fig.tight_layout()
-                            save_plot_toscreen(fig, visitor)
+                            p.scatter(
+                                x=x, y=y, size=4, color="black",
+                                legend_label="Estimated photon noise",
+                            )
+                            p.xaxis.axis_label = "Wavelength [µm]"
+                            p.yaxis.axis_label = "Transit depth [ppm]"
+                            apj_style(p)
+                            p.legend.label_text_font = "times"
+                            p.legend.label_text_font_size = "9pt"
+                            save_bokeh_toscreen(p, visitor)
 
                             # Histogram: compare uncertainties across wavelength bins.
                             ratio = assigned_error[keep] / photon_error[keep]
@@ -894,33 +830,29 @@ class SpectrumSV(ExcaliburSV):
                             ratio_mean = np.mean(ratio)
                             ratio_std = np.std(ratio)
 
-                            fig, ax = plt.subplots(figsize=(10, 6))
-                            ax.hist(
-                                ratio,
-                                bins='auto',
-                                color='0.7',
-                                edgecolor='black',
+                            counts, edges = np.histogram(ratio, bins='auto')
+                            p = figure(width=680, height=400, title=title, tools="save")
+                            p.quad(
+                                top=counts, bottom=0,
+                                left=edges[:-1], right=edges[1:],
+                                fill_color="#b3b3b3", line_color="black",
                             )
-                            ax.axvline(
-                                1.0,
-                                color='black',
-                                linestyle='--',
-                            )
-                            ax.axvline(
-                                ratio_mean,
-                                color='red',
-                                label=f'Mean = {ratio_mean:.2f}; '
+                            p.vspan(x=[1.0], line_color="black", line_dash="dashed")
+                            p.vspan(
+                                x=[ratio_mean], line_color="red",
+                                legend_label=f'Mean = {ratio_mean:.2f}; '
                                 f'std dev = {ratio_std:.2f}',
                             )
-                            ax.set_title(f'{pln} — {detector_name} visit {vst}')
-                            ax.set_xlabel(
+                            p.y_range.start = 0
+                            p.xaxis.axis_label = (
                                 'Pipeline depth uncertainty / photon uncertainty'
                             )
-                            ax.set_ylabel('Number of wavelength bins')
-                            ax.legend()
-                            fig.tight_layout()
-                            save_plot_toscreen(fig, visitor)
-                        pass
+                            p.yaxis.axis_label = 'Number of wavelength bins'
+                            apj_style(p)
+                            p.legend.label_text_font = "times"
+                            p.legend.label_text_font_size = "9pt"
+                            save_bokeh_toscreen(p, visitor)
+                            pass
                     pass
                 pass
             # JWST >--
