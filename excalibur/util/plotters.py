@@ -7,6 +7,7 @@
 # -- IMPORTS -- ------------------------------------------------------
 
 import bokeh.plotting
+import excalibur
 import numpy as np
 import matplotlib.pyplot as plt
 import io
@@ -34,10 +35,21 @@ def apj_style(p):
         ax.minor_tick_in, ax.minor_tick_out = 3, 0
 
 
+def bokeh_tools(caller: excalibur.Identity):
+    if caller:
+        return 'reset,save'
+    return 'save'
+
+
 # -- PLOTTING FUNCTIONS-- --------------------------------------------
 # --------------------------------------------------------------------
 def save_bokeh_toscreen(fig, visitor, headertext=' '):
-    bokeh.plotting.show(fig)
+    '''connect the bokeh plot'''
+    if visitor is None:  # true in notebooks etc.
+        bokeh.plotting.show(fig)
+    else:
+        js, div = bokeh.embed.components(fig)
+        visitor.add_declaration(headertext, div=div, js=js)
 
 
 def save_plot_toscreen(fig, visitor, headertext=' '):

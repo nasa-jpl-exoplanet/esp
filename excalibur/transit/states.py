@@ -4,11 +4,13 @@
 # pylint: disable=invalid-name,duplicate-code
 # pylint: disable=too-many-arguments,too-many-branches,too-many-locals,too-many-nested-blocks,too-many-positional-arguments,too-many-statements
 
+# Al's code of shame:
+# pylint: disable=too-many-lines,use-dict-literal
+
 # -- IMPORTS -- ------------------------------------------------------
 
 import dawgie
 import logging
-import corner
 
 import excalibur
 from excalibur.transit.core import (
@@ -18,6 +20,7 @@ from excalibur.transit.core import (
 import excalibur.util.bokorner as corner
 from excalibur.util.plotters import (
     apj_style,
+    bokeh_tools,
     save_bokeh_toscreen,
     save_plot_toscreen,
     plot_normalized_byvisit,
@@ -28,8 +31,8 @@ from excalibur.util.svs import ExcaliburSV
 
 from bokeh.layouts import gridplot
 from bokeh.models import ColumnDataSource, Whisker
-from bokeh.palettes import Category10, Category10_10
-from bokeh.plotting import figure, show
+from bokeh.palettes import Category10_10
+from bokeh.plotting import figure
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -368,7 +371,7 @@ class WhiteLightSV(ExcaliburSV):
                             # Top panel: data, whiskers, flattened data, model
                             p0 = figure(
                                 title=' '.join([pln, dtc, vst]),
-                                tools='save',
+                                tools=bokeh_tools(caller),
                                 toolbar_location=None,
                                 min_border_bottom=0,
                                 **panel,
@@ -736,14 +739,14 @@ class SpectrumSV(ExcaliburSV):
                             width=680,
                             height=400,
                             title=" ".join([pln, vst]),
-                            tools="save",
+                            tools=bokeh_tools(caller),
                             toolbar_location=None,
                         )
                         p1 = figure(
                             width=680,
                             height=110,
                             x_range=p0.x_range,
-                            tools="",
+                            tools='',
                             toolbar_location=None,
                         )
                         p0.xaxis.visible = False  # shared x with p1
@@ -824,7 +827,10 @@ class SpectrumSV(ExcaliburSV):
                             sig_phot = photon_error[keep] * 1e6
 
                             p = figure(
-                                width=680, height=400, title=title, tools="save"
+                                width=680,
+                                height=400,
+                                title=title,
+                                tools=bokeh_tools(caller),
                             )
                             p.segment(
                                 x0=x,
@@ -869,7 +875,10 @@ class SpectrumSV(ExcaliburSV):
 
                             counts, edges = np.histogram(ratio, bins='auto')
                             p = figure(
-                                width=680, height=400, title=title, tools="save"
+                                width=680,
+                                height=400,
+                                title=title,
+                                tools=bokeh_tools(caller),
                             )
                             p.quad(
                                 top=counts,

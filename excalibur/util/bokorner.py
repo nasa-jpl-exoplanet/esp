@@ -3,6 +3,11 @@
 originally authored by Gemini
 '''
 
+# AI's code of shame:
+# pylint: disable=too-many-arguments,too-many-positional-arguments
+# pylint: disable=too-many-locals
+# pylint: disable=too-many-branches,too-many-nested-blocks,too-many-statements
+# pylint: disable=invalid-name,use-dict-literal,unused-variable
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from bokeh.layouts import gridplot
@@ -200,7 +205,7 @@ def corner(
         resolved_ranges = list(ranges)
 
     x_ranges = [Range1d(r[0], r[1]) for r in resolved_ranges]
-    y_ranges = [Range1d(r[0], r[1]) for r in resolved_ranges]
+    # y_ranges = [Range1d(r[0], r[1]) for r in resolved_ranges]
 
     grid = [[None for _ in range(ndim)] for _ in range(ndim)]
 
