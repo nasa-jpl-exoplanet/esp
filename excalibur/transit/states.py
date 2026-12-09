@@ -17,6 +17,7 @@ from excalibur.transit.core import (
 )
 import excalibur.util.bokorner as corner
 from excalibur.util.plotters import (
+    apj_style,
     save_bokeh_toscreen,
     save_plot_toscreen,
     plot_normalized_byvisit,
@@ -333,15 +334,16 @@ class WhiteLightSV(ExcaliburSV):
                             if t in str(np.arange(100))
                         ]:
                             dat = self['data'][pln][dtc][vst]
-                            tms = np.array(dat['prewhite_time'])
-                            trd = np.argsort(tms)
-                            select = abs(np.array(dat['prewhite_sep'])[trd]) < 2
+                            order = np.argsort(dat['prewhite_time'])
+                            keep = order[
+                                abs(np.array(dat['prewhite_sep'])[order]) < 2
+                            ]
 
-                            x = tms[trd][select]
-                            y_pw = np.array(dat['prewhite'])[trd][select]
-                            y_err = np.array(dat['prewhite_err'])[trd][select]
-                            y_flat = np.array(dat['flatwht'])[trd][select]
-                            y_mod = np.array(dat['lcmodel'])[trd][select]
+                            x = np.array(dat['prewhite_time'])[keep]
+                            y_pw = np.array(dat['prewhite'])[keep]
+                            y_err = np.array(dat['prewhite_err'])[keep]
+                            y_flat = np.array(dat['flatwht'])[keep]
+                            y_mod = np.array(dat['lcmodel'])[keep]
 
                             source = ColumnDataSource(
                                 data=dict(
@@ -355,43 +357,29 @@ class WhiteLightSV(ExcaliburSV):
                                     zero=np.zeros_like(x),
                                     err_1u=y_err,
                                     err_1l=-y_err,
-                                    err_2u=2.0 * y_err,
-                                    err_2l=-2.0 * y_err,
+                                    err_2u=2 * y_err,
+                                    err_2l=-2 * y_err,
                                 )
                             )
 
-                            # Top subplot (equivalent to axs[0], 12x4.5 inches -> ~1200x450 px)
+                            # ApJ full-page width (~7 in) at 96 dpi, 12:4.5 aspect
+                            panel = dict(width=672, height=252)
+
+                            # Top panel: data, whiskers, flattened data, model
                             p0 = figure(
-                                width=1200,
-                                height=450,
                                 title=' '.join([pln, dtc, vst]),
                                 tools='save',
                                 toolbar_location='right',
+                                min_border_bottom=0,
+                                **panel,
                             )
-                            p0.title.text_font_size = '20pt'
-                            p0.yaxis.axis_label = 'Flux [F_*]'
-                            p0.yaxis.axis_label_text_font_size = '20pt'
-                            p0.yaxis.major_label_text_font_size = '18pt'
-                            p0.xaxis.visible = (
-                                False  # Shared x-axis with hspace=0
-                            )
+                            p0.yaxis.axis_label = r'Flux [$$F_\star$$]'
+                            p0.xaxis.visible = False
 
-                            # Gray errorbar + line + circles
-                            p0.line(
-                                'x',
-                                'y_pw',
-                                source=source,
-                                color='gray',
-                                line_alpha=0.2,
-                            )
+                            gray = dict(color='gray', alpha=0.2)
+                            p0.line('x', 'y_pw', source=source, **gray)
                             p0.scatter(
-                                'x',
-                                'y_pw',
-                                source=source,
-                                marker='circle',
-                                color='gray',
-                                alpha=0.2,
-                                size=6,
+                                'x', 'y_pw', source=source, size=4, **gray
                             )
                             p0.add_layout(
                                 Whisker(
@@ -405,16 +393,13 @@ class WhiteLightSV(ExcaliburSV):
                                     lower_head=None,
                                 )
                             )
-
-                            # Blue circles & red dashed model
                             p0.scatter(
                                 'x',
                                 'y_flat',
                                 source=source,
-                                marker='circle',
+                                size=4,
                                 color='blue',
                                 alpha=0.5,
-                                size=6,
                             )
                             p0.line(
                                 'x',
@@ -424,38 +409,25 @@ class WhiteLightSV(ExcaliburSV):
                                 line_dash='dashed',
                             )
 
-                            # Bottom subplot (equivalent to axs[1], shared x_range)
+                            # Bottom panel: residuals with 1- and 2-sigma bands
                             p1 = figure(
-                                width=1200,
-                                height=450,
                                 x_range=p0.x_range,
-                                tools='save',
-                                toolbar_location='right',
+                                tools='',
+                                toolbar_location=None,
+                                min_border_top=0,
+                                **panel,
                             )
                             p1.xaxis.axis_label = 'Time [JD]'
-                            p1.xaxis.axis_label_text_font_size = '20pt'
-                            p1.xaxis.major_label_text_font_size = '18pt'
-                            p1.yaxis.major_label_text_font_size = '18pt'
 
-                            # Shaded 1-sigma and 2-sigma regions
-                            p1.varea(
-                                x='x',
-                                y1='err_1l',
-                                y2='err_1u',
-                                source=source,
-                                fill_color='gray',
-                                fill_alpha=0.2,
-                            )
-                            p1.varea(
-                                x='x',
-                                y1='err_2l',
-                                y2='err_2u',
-                                source=source,
-                                fill_color='gray',
-                                fill_alpha=0.2,
-                            )
-
-                            # Zero baseline & blue residual points
+                            for lo, hi in [('err_1l', 'err_1u'), ('err_2l', 'err_2u')]:
+                                p1.varea(
+                                    x='x',
+                                    y1=lo,
+                                    y2=hi,
+                                    source=source,
+                                    fill_color='gray',
+                                    fill_alpha=0.2,
+                                )
                             p1.line(
                                 'x', 'zero', source=source, line_dash='dashed'
                             )
@@ -463,33 +435,23 @@ class WhiteLightSV(ExcaliburSV):
                                 'x',
                                 'resid',
                                 source=source,
-                                marker='circle',
+                                size=4,
                                 color='blue',
                                 alpha=0.5,
-                                size=6,
                             )
 
-                            fig = column(p0, p1)
-                            save_bokeh_toscreen(fig, visitor)
-                            fig = None
+                            apj_style(p0)
+                            apj_style(p1)
+                            save_bokeh_toscreen(column(p0, p1, spacing=0), visitor)
 
                             # Corner plot (already Bokeh via bokorner)
-                            mclbl = list(dat['mctrace'])
-                            mcarr = np.array(
-                                [dat['mctrace'][k] for k in dat['mctrace']]
-                            )
                             fig = corner.corner(
-                                mcarr.T,
+                                np.array(list(dat['mctrace'].values())).T,
                                 quantiles=[0.16, 0.5, 0.84],
-                                levels=(
-                                    0.393,
-                                    0.675,
-                                ),
-                                labels=mclbl,
-                                # label_kwargs={'fontsize': 20},
+                                levels=(0.393, 0.675),
+                                labels=list(dat['mctrace']),
                             )
                             save_bokeh_toscreen(fig, visitor)
-                            fig = None
                             pass
                         pass
                     pass
