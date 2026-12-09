@@ -45,7 +45,7 @@ class WhiteLight(trnalg.WhiteLight):
         '''Input State Vectors: eclipse.normalization, system.finalize'''
         return (
             [
-                dawgie.ALG_REF(fetch('excalibur.eclipse').task, self._nrm),
+                dawgie.ALG_REF(fetch('excalibur.eclipse').task, self.__nrm),
                 dawgie.ALG_REF(sys.task, self.__fin),
             ]
             + self.__rt.trigger('spectrum')
