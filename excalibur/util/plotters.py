@@ -6,6 +6,8 @@
 
 # -- IMPORTS -- ------------------------------------------------------
 
+import bokeh.plotting
+import excalibur
 import numpy as np
 import matplotlib.pyplot as plt
 import io
@@ -15,8 +17,41 @@ from numpy.fft import fft, fftfreq
 import dawgie
 
 
+def apj_style(p):
+    """ApJ-like look: serif fonts, inward ticks, no grid."""
+    p.min_border_left = 60  # align frames of stacked panels
+    p.grid.visible = False
+    p.outline_line_color = 'black'
+    p.title.text_font = 'times'
+    p.title.text_font_size = '10pt'
+    p.title.text_font_style = 'normal'
+    for ax in (p.xaxis, p.yaxis):
+        ax.axis_label_text_font = 'times'
+        ax.axis_label_text_font_size = '10pt'
+        ax.axis_label_text_font_style = 'normal'
+        ax.major_label_text_font = 'times'
+        ax.major_label_text_font_size = '9pt'
+        ax.major_tick_in, ax.major_tick_out = 5, 0
+        ax.minor_tick_in, ax.minor_tick_out = 3, 0
+
+
+def bokeh_tools(caller: excalibur.Identity):
+    if caller:
+        return 'reset,save'
+    return 'save'
+
+
 # -- PLOTTING FUNCTIONS-- --------------------------------------------
 # --------------------------------------------------------------------
+def save_bokeh_toscreen(fig, visitor, headertext=' '):
+    '''connect the bokeh plot'''
+    if visitor is None:  # true in notebooks etc.
+        bokeh.plotting.show(fig)
+    else:
+        js, div = bokeh.embed.components(fig)
+        visitor.add_declaration(headertext, div=div, js=js)
+
+
 def save_plot_toscreen(fig, visitor, headertext=' '):
     # save a plot to the screen
     buf = io.BytesIO()

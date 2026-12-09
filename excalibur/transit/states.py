@@ -4,24 +4,35 @@
 # pylint: disable=invalid-name,duplicate-code
 # pylint: disable=too-many-arguments,too-many-branches,too-many-locals,too-many-nested-blocks,too-many-positional-arguments,too-many-statements
 
+# Al's code of shame:
+# pylint: disable=too-many-lines,use-dict-literal
+
 # -- IMPORTS -- ------------------------------------------------------
 
 import dawgie
 import logging
-import corner
 
 import excalibur
 from excalibur.transit.core import (
     composite_spectrum,
     bin_spectrum,
 )
+import excalibur.util.bokorner as corner
 from excalibur.util.plotters import (
+    apj_style,
+    bokeh_tools,
+    save_bokeh_toscreen,
     save_plot_toscreen,
     plot_normalized_byvisit,
     add_scale_height_labels,
     outlier_aware_hist,
 )
 from excalibur.util.svs import ExcaliburSV
+
+from bokeh.layouts import gridplot
+from bokeh.models import ColumnDataSource, Whisker
+from bokeh.palettes import Category10_10
+from bokeh.plotting import figure
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -326,84 +337,131 @@ class WhiteLightSV(ExcaliburSV):
                             if t in str(np.arange(100))
                         ]:
                             dat = self['data'][pln][dtc][vst]
-                            tms = np.array(dat['prewhite_time'])
-                            trd = np.argsort(tms)
-                            select = abs(np.array(dat['prewhite_sep'])[trd]) < 2
-                            fig = plt.figure(figsize=(12, 9))
-                            gs = fig.add_gridspec(2, hspace=0)
-                            axs = gs.subplots(sharex=True, sharey=False)
-                            axs[0].set_title(
-                                ' '.join([pln, dtc, vst]), fontsize=20
+                            order = np.argsort(dat['prewhite_time'])
+                            keep = order[
+                                abs(np.array(dat['prewhite_sep'])[order]) < 2
+                            ]
+
+                            x = np.array(dat['prewhite_time'])[keep]
+                            y_pw = np.array(dat['prewhite'])[keep]
+                            y_err = np.array(dat['prewhite_err'])[keep]
+                            y_flat = np.array(dat['flatwht'])[keep]
+                            y_mod = np.array(dat['lcmodel'])[keep]
+
+                            source = ColumnDataSource(
+                                data=dict(
+                                    x=x,
+                                    y_pw=y_pw,
+                                    upper=y_pw + y_err,
+                                    lower=y_pw - y_err,
+                                    y_flat=y_flat,
+                                    y_mod=y_mod,
+                                    resid=y_flat - y_mod,
+                                    zero=np.zeros_like(x),
+                                    err_1u=y_err,
+                                    err_1l=-y_err,
+                                    err_2u=2 * y_err,
+                                    err_2l=-2 * y_err,
+                                )
                             )
-                            axs[0].errorbar(
-                                tms[trd][select],
-                                np.array(dat['prewhite'])[trd][select],
-                                yerr=np.array(dat['prewhite_err'])[trd][select],
-                                marker='o',
-                                color='gray',
-                                alpha=0.2,
+
+                            # ApJ full-page width (~7 in) at 96 dpi, 12:4.5 aspect
+                            panel = dict(width=672, height=252)
+
+                            # Top panel: data, whiskers, flattened data, model
+                            p0 = figure(
+                                title=' '.join([pln, dtc, vst]),
+                                tools=bokeh_tools(caller),
+                                toolbar_location=None,
+                                min_border_bottom=0,
+                                **panel,
                             )
-                            axs[0].plot(
-                                tms[trd][select],
-                                np.array(dat['flatwht'])[trd][select],
-                                'o',
+                            p0.yaxis.axis_label = r'Flux [$$F_\star$$]'
+                            p0.xaxis.visible = False
+
+                            gray = dict(color='gray', alpha=0.2)
+                            p0.line('x', 'y_pw', source=source, **gray)
+                            p0.scatter(
+                                'x', 'y_pw', source=source, size=4, **gray
+                            )
+                            p0.add_layout(
+                                Whisker(
+                                    source=source,
+                                    base='x',
+                                    upper='upper',
+                                    lower='lower',
+                                    line_color='gray',
+                                    line_alpha=0.2,
+                                    upper_head=None,
+                                    lower_head=None,
+                                )
+                            )
+                            p0.scatter(
+                                'x',
+                                'y_flat',
+                                source=source,
+                                size=4,
                                 color='blue',
                                 alpha=0.5,
                             )
-                            axs[0].plot(
-                                tms[trd][select],
-                                np.array(dat['lcmodel'])[trd][select],
-                                'r--',
+                            p0.line(
+                                'x',
+                                'y_mod',
+                                source=source,
+                                color='red',
+                                line_dash='dashed',
                             )
-                            axs[0].set_xlabel('Time [JD]', fontsize=20)
-                            axs[0].set_ylabel('Flux [$F_*$]', fontsize=20)
-                            axs[0].tick_params(axis='both', labelsize=18)
 
-                            axs[1].plot(
-                                tms[trd][select],
-                                np.array(dat['flatwht'])[trd][select]
-                                - np.array(dat['lcmodel'])[trd][select],
-                                'bo',
+                            # Bottom panel: residuals with 1- and 2-sigma bands
+                            p1 = figure(
+                                x_range=p0.x_range,
+                                tools='',
+                                toolbar_location=None,
+                                min_border_top=0,
+                                **panel,
+                            )
+                            p1.xaxis.axis_label = 'Time [JD]'
+
+                            for lo, hi in [
+                                ('err_1l', 'err_1u'),
+                                ('err_2l', 'err_2u'),
+                            ]:
+                                p1.varea(
+                                    x='x',
+                                    y1=lo,
+                                    y2=hi,
+                                    source=source,
+                                    fill_color='gray',
+                                    fill_alpha=0.2,
+                                )
+                            p1.line(
+                                'x', 'zero', source=source, line_dash='dashed'
+                            )
+                            p1.scatter(
+                                'x',
+                                'resid',
+                                source=source,
+                                size=4,
+                                color='blue',
                                 alpha=0.5,
                             )
-                            axs[1].plot(
-                                tms[trd][select], tms[trd][select] * 0, '--'
+                            apj_style(p0)
+                            apj_style(p1)
+                            grid = gridplot(
+                                [[p0], [p1]],
+                                toolbar_location='right',
                             )
-                            axs[1].fill_between(
-                                tms[trd][select],
-                                -np.array(dat['prewhite_err'])[trd][select],
-                                np.array(dat['prewhite_err'])[trd][select],
-                                color='gray',
-                                alpha=0.2,
-                            )
-                            axs[1].fill_between(
-                                tms[trd][select],
-                                -2.0
-                                * np.array(dat['prewhite_err'])[trd][select],
-                                2.0
-                                * np.array(dat['prewhite_err'])[trd][select],
-                                color='gray',
-                                alpha=0.2,
-                            )
-                            axs[1].tick_params(axis='both', labelsize=18)
-                            save_plot_toscreen(fig, visitor)
-                            fig = None
-                            mclbl = list(dat['mctrace'])
-                            mcarr = np.array(
-                                [dat['mctrace'][k] for k in dat['mctrace']]
-                            )
+                            grid.spacing = 0
+                            save_bokeh_toscreen(grid, visitor)
+
+                            # Corner plot (already Bokeh via bokorner)
                             fig = corner.corner(
-                                mcarr.T,
+                                np.array(list(dat['mctrace'].values())).T,
                                 quantiles=[0.16, 0.5, 0.84],
-                                levels=(
-                                    0.393,
-                                    0.675,
-                                ),
-                                labels=mclbl,
-                                label_kwargs={"fontsize": 20},
+                                levels=(0.393, 0.675),
+                                labels=list(dat['mctrace']),
                             )
-                            save_plot_toscreen(fig, visitor)
-                            fig = None
+                            save_bokeh_toscreen(fig, visitor)
                             pass
                         pass
                     pass
@@ -676,38 +734,65 @@ class SpectrumSV(ExcaliburSV):
                             )
                             for r in res
                         ]
-                        fig = plt.figure(figsize=(12, 9))
-                        gs = fig.add_gridspec(
-                            2, hspace=0, height_ratios=[24 / 3, 4 / 3]
+                        # Main figure: depth+residuals, all detectors overlaid.
+                        p0 = figure(
+                            width=680,
+                            height=400,
+                            title=" ".join([pln, vst]),
+                            tools=bokeh_tools(caller),
+                            toolbar_location=None,
                         )
-                        axs = gs.subplots(sharex=True, sharey=False)
-                        axs[0].set_title(' '.join([pln, vst]), fontsize=20)
-                        for ndx, _ in enumerate(dtc):
-                            axs[0].errorbar(
-                                wave[ndx][cleanup[ndx]],
-                                spec[ndx][cleanup[ndx]] ** 2,
-                                yerr=err[ndx][cleanup[ndx]] ** 2
-                                + 2.0
-                                * err[ndx][cleanup[ndx]]
-                                * spec[ndx][cleanup[ndx]],
-                                marker='o',
+                        p1 = figure(
+                            width=680,
+                            height=110,
+                            x_range=p0.x_range,
+                            tools='',
+                            toolbar_location=None,
+                        )
+                        p0.xaxis.visible = False  # shared x with p1
+                        for ndx, color in zip(range(len(dtc)), Category10_10):
+                            mask = cleanup[ndx]
+                            x = wave[ndx][mask]
+                            y = spec[ndx][mask] ** 2
+                            dy = (
+                                err[ndx][mask] ** 2
+                                + 2.0 * err[ndx][mask] * spec[ndx][mask]
+                            )
+                            p0.segment(
+                                x0=x,
+                                y0=y - dy,
+                                x1=x,
+                                y1=y + dy,
+                                color=color,
                                 alpha=0.5,
                             )
-                            axs[1].plot(wave[ndx], res[ndx], 'g^', alpha=0.5)
-                            axs[1].plot(
-                                wave[ndx][~cleanup[ndx]],
-                                res[ndx][~cleanup[ndx]],
-                                'rx',
-                                ms=10,
+                            p0.scatter(x=x, y=y, size=4, color=color, alpha=0.5)
+                            p1.scatter(
+                                x=wave[ndx],
+                                y=res[ndx],
+                                marker="triangle",
+                                size=4,
+                                color="green",
+                                alpha=0.5,
                             )
-                            pass
-                        axs[0].set_ylabel('($r_p$ / $R_*$)$^2$', fontsize=20)
-                        axs[0].tick_params(axis='both', labelsize=18)
-                        axs[1].tick_params(axis='both', labelsize=18)
-                        axs[1].set_ylabel(r'$\Delta_{LC}$', fontsize=20)
-                        axs[1].set_xlabel(r'Wavelength [$\mu$m]', fontsize=20)
-                        save_plot_toscreen(fig, visitor)
-                        fig = None
+                            p1.scatter(
+                                x=wave[ndx][~mask],
+                                y=res[ndx][~mask],
+                                marker="x",
+                                size=5,
+                                color="red",
+                            )
+                        p0.yaxis.axis_label = r"$$(r_p / R_*)^2$$"
+                        p1.yaxis.axis_label = r"$$\Delta_{\mathrm{LC}}$$"
+                        p1.xaxis.axis_label = "Wavelength [µm]"
+                        apj_style(p0)
+                        apj_style(p1)
+                        grid = gridplot(
+                            [[p0], [p1]],
+                            toolbar_location='right',
+                        )
+                        save_bokeh_toscreen(grid, visitor)
+
                         # Separate photon noise comparison.
                         for ndx, detector_name in enumerate(dtc):
                             visit_data = self['data'][pln][detector_name][vst]
@@ -735,34 +820,50 @@ class SpectrumSV(ExcaliburSV):
                             if not np.any(keep):
                                 continue
 
-                            fig, ax = plt.subplots(figsize=(10, 6))
-                            ax.errorbar(
-                                wavelength[keep],
-                                depth[keep] * 1e6,
-                                yerr=assigned_error[keep] * 1e6,
-                                fmt='none',
-                                ecolor='red',
-                                elinewidth=2,
+                            title = f'{pln} — {detector_name} visit {vst}'
+                            x = wavelength[keep]
+                            y = depth[keep] * 1e6
+                            sig_pipe = assigned_error[keep] * 1e6
+                            sig_phot = photon_error[keep] * 1e6
+
+                            p = figure(
+                                width=680,
+                                height=400,
+                                title=title,
+                                tools=bokeh_tools(caller),
+                            )
+                            p.segment(
+                                x0=x,
+                                y0=y - sig_pipe,
+                                x1=x,
+                                y1=y + sig_pipe,
+                                color="red",
                                 alpha=0.7,
-                                label='Pipeline uncertainty',
+                                line_width=2,
+                                legend_label="Pipeline uncertainty",
                             )
-                            ax.errorbar(
-                                wavelength[keep],
-                                depth[keep] * 1e6,
-                                yerr=photon_error[keep] * 1e6,
-                                fmt='o',
-                                markersize=3,
-                                color='black',
-                                ecolor='black',
-                                elinewidth=2,
-                                label='Estimated photon noise',
+                            p.segment(
+                                x0=x,
+                                y0=y - sig_phot,
+                                x1=x,
+                                y1=y + sig_phot,
+                                color="black",
+                                line_width=2,
+                                legend_label="Estimated photon noise",
                             )
-                            ax.set_title(f'{pln} — {detector_name} visit {vst}')
-                            ax.set_xlabel('Wavelength [µm]')
-                            ax.set_ylabel('Transit depth [ppm]')
-                            ax.legend()
-                            fig.tight_layout()
-                            save_plot_toscreen(fig, visitor)
+                            p.scatter(
+                                x=x,
+                                y=y,
+                                size=4,
+                                color="black",
+                                legend_label="Estimated photon noise",
+                            )
+                            p.xaxis.axis_label = "Wavelength [µm]"
+                            p.yaxis.axis_label = "Transit depth [ppm]"
+                            apj_style(p)
+                            p.legend.label_text_font = "times"
+                            p.legend.label_text_font_size = "9pt"
+                            save_bokeh_toscreen(p, visitor)
 
                             # Histogram: compare uncertainties across wavelength bins.
                             ratio = assigned_error[keep] / photon_error[keep]
@@ -772,33 +873,38 @@ class SpectrumSV(ExcaliburSV):
                             ratio_mean = np.mean(ratio)
                             ratio_std = np.std(ratio)
 
-                            fig, ax = plt.subplots(figsize=(10, 6))
-                            ax.hist(
-                                ratio,
-                                bins='auto',
-                                color='0.7',
-                                edgecolor='black',
+                            counts, edges = np.histogram(ratio, bins='auto')
+                            p = figure(
+                                width=680,
+                                height=400,
+                                title=title,
+                                tools=bokeh_tools(caller),
                             )
-                            ax.axvline(
-                                1.0,
-                                color='black',
-                                linestyle='--',
+                            p.quad(
+                                top=counts,
+                                bottom=0,
+                                left=edges[:-1],
+                                right=edges[1:],
+                                fill_color="#b3b3b3",
+                                line_color="black",
                             )
-                            ax.axvline(
-                                ratio_mean,
-                                color='red',
-                                label=f'Mean = {ratio_mean:.2f}; '
+                            p.vspan(
+                                x=[1.0], line_color="black", line_dash="dashed"
+                            )
+                            p.vspan(
+                                x=[ratio_mean],
+                                line_color="red",
+                                legend_label=f'Mean = {ratio_mean:.2f}; '
                                 f'std dev = {ratio_std:.2f}',
                             )
-                            ax.set_title(f'{pln} — {detector_name} visit {vst}')
-                            ax.set_xlabel(
-                                'Pipeline depth uncertainty / photon uncertainty'
-                            )
-                            ax.set_ylabel('Number of wavelength bins')
-                            ax.legend()
-                            fig.tight_layout()
-                            save_plot_toscreen(fig, visitor)
-                        pass
+                            p.y_range.start = 0
+                            p.xaxis.axis_label = 'Pipeline depth uncertainty / photon uncertainty'
+                            p.yaxis.axis_label = 'Number of wavelength bins'
+                            apj_style(p)
+                            p.legend.label_text_font = "times"
+                            p.legend.label_text_font_size = "9pt"
+                            save_bokeh_toscreen(p, visitor)
+                            pass
                     pass
                 pass
             # JWST >--
