@@ -419,7 +419,10 @@ class WhiteLightSV(ExcaliburSV):
                             )
                             p1.xaxis.axis_label = 'Time [JD]'
 
-                            for lo, hi in [('err_1l', 'err_1u'), ('err_2l', 'err_2u')]:
+                            for lo, hi in [
+                                ('err_1l', 'err_1u'),
+                                ('err_2l', 'err_2u'),
+                            ]:
                                 p1.varea(
                                     x='x',
                                     y1=lo,
@@ -442,7 +445,9 @@ class WhiteLightSV(ExcaliburSV):
 
                             apj_style(p0)
                             apj_style(p1)
-                            save_bokeh_toscreen(column(p0, p1, spacing=0), visitor)
+                            save_bokeh_toscreen(
+                                column(p0, p1, spacing=0), visitor
+                            )
 
                             # Corner plot (already Bokeh via bokorner)
                             fig = corner.corner(
@@ -747,18 +752,28 @@ class SpectrumSV(ExcaliburSV):
                                 + 2.0 * err[ndx][mask] * spec[ndx][mask]
                             )
                             p0.segment(
-                                x0=x, y0=y - dy, x1=x, y1=y + dy,
-                                color=color, alpha=0.5,
+                                x0=x,
+                                y0=y - dy,
+                                x1=x,
+                                y1=y + dy,
+                                color=color,
+                                alpha=0.5,
                             )
                             p0.scatter(x=x, y=y, size=4, color=color, alpha=0.5)
                             p1.scatter(
-                                x=wave[ndx], y=res[ndx],
-                                marker="triangle", size=4,
-                                color="green", alpha=0.5,
+                                x=wave[ndx],
+                                y=res[ndx],
+                                marker="triangle",
+                                size=4,
+                                color="green",
+                                alpha=0.5,
                             )
                             p1.scatter(
-                                x=wave[ndx][~mask], y=res[ndx][~mask],
-                                marker="x", size=5, color="red",
+                                x=wave[ndx][~mask],
+                                y=res[ndx][~mask],
+                                marker="x",
+                                size=5,
+                                color="red",
                             )
                         p0.yaxis.axis_label = r"$$(r_p / R_*)^2$$"
                         p1.yaxis.axis_label = r"$$\Delta_{\mathrm{LC}}$$"
@@ -800,19 +815,33 @@ class SpectrumSV(ExcaliburSV):
                             sig_pipe = assigned_error[keep] * 1e6
                             sig_phot = photon_error[keep] * 1e6
 
-                            p = figure(width=680, height=400, title=title, tools="save")
+                            p = figure(
+                                width=680, height=400, title=title, tools="save"
+                            )
                             p.segment(
-                                x0=x, y0=y - sig_pipe, x1=x, y1=y + sig_pipe,
-                                color="red", alpha=0.7, line_width=2,
+                                x0=x,
+                                y0=y - sig_pipe,
+                                x1=x,
+                                y1=y + sig_pipe,
+                                color="red",
+                                alpha=0.7,
+                                line_width=2,
                                 legend_label="Pipeline uncertainty",
                             )
                             p.segment(
-                                x0=x, y0=y - sig_phot, x1=x, y1=y + sig_phot,
-                                color="black", line_width=2,
+                                x0=x,
+                                y0=y - sig_phot,
+                                x1=x,
+                                y1=y + sig_phot,
+                                color="black",
+                                line_width=2,
                                 legend_label="Estimated photon noise",
                             )
                             p.scatter(
-                                x=x, y=y, size=4, color="black",
+                                x=x,
+                                y=y,
+                                size=4,
+                                color="black",
                                 legend_label="Estimated photon noise",
                             )
                             p.xaxis.axis_label = "Wavelength [µm]"
@@ -831,22 +860,28 @@ class SpectrumSV(ExcaliburSV):
                             ratio_std = np.std(ratio)
 
                             counts, edges = np.histogram(ratio, bins='auto')
-                            p = figure(width=680, height=400, title=title, tools="save")
-                            p.quad(
-                                top=counts, bottom=0,
-                                left=edges[:-1], right=edges[1:],
-                                fill_color="#b3b3b3", line_color="black",
+                            p = figure(
+                                width=680, height=400, title=title, tools="save"
                             )
-                            p.vspan(x=[1.0], line_color="black", line_dash="dashed")
+                            p.quad(
+                                top=counts,
+                                bottom=0,
+                                left=edges[:-1],
+                                right=edges[1:],
+                                fill_color="#b3b3b3",
+                                line_color="black",
+                            )
                             p.vspan(
-                                x=[ratio_mean], line_color="red",
+                                x=[1.0], line_color="black", line_dash="dashed"
+                            )
+                            p.vspan(
+                                x=[ratio_mean],
+                                line_color="red",
                                 legend_label=f'Mean = {ratio_mean:.2f}; '
                                 f'std dev = {ratio_std:.2f}',
                             )
                             p.y_range.start = 0
-                            p.xaxis.axis_label = (
-                                'Pipeline depth uncertainty / photon uncertainty'
-                            )
+                            p.xaxis.axis_label = 'Pipeline depth uncertainty / photon uncertainty'
                             p.yaxis.axis_label = 'Number of wavelength bins'
                             apj_style(p)
                             p.legend.label_text_font = "times"
