@@ -148,8 +148,10 @@ def hist2d_bokeh(
             ]
         if contour_kwargs:
             c_kwargs.update(contour_kwargs)
-
-        p.contour(X2, Y2, H2.T, levels=contour_levels, **c_kwargs)
+# TEST_BOK
+#possible fix for bokeh graphs not working
+        if len(contour_levels) > 1 and np.all(np.diff(contour_levels) > 0):
+            p.contour(X2, Y2, H2.T, levels=contour_levels, **c_kwargs)
 
 
 def corner(
