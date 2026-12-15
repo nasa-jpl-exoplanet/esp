@@ -2043,7 +2043,6 @@ def targetlist():
     HD 715 :
     KOI-13 :
     KOI-319 :
-    Kepler-453 :
     NGTS-39 :
     TIC 150070085 :
     TOI-1533 :
