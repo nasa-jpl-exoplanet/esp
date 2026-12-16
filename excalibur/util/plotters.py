@@ -13,12 +13,9 @@ import matplotlib.pyplot as plt
 import io
 from scipy.stats import skew, kurtosis
 from numpy.fft import fft, fftfreq
+from excalibur.util.dev import TfyfTl
 
 import dawgie
-
-# CHANGE
-# import this for isinstance check
-from excalibur.util.dev import TfyfTl
 
 
 def apj_style(p):
@@ -49,12 +46,9 @@ def bokeh_tools(caller: excalibur.Identity):
 # --------------------------------------------------------------------
 def save_bokeh_toscreen(fig, visitor, headertext=' '):
     '''connect the bokeh plot'''
-# CHANGE
-# logical check required for bypass
     if visitor is None or isinstance(visitor, TfyfTl):  # true in notebooks etc.
         bokeh.plotting.show(fig)
     else:
-        import pdb; pdb.set_trace()
         js, div = bokeh.embed.components(fig)
         visitor.add_declaration(headertext, div=div, js=js)
 
