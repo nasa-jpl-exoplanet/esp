@@ -2214,8 +2214,8 @@ def jwstwl(
                     if priors['M*'] > 0.7:
                         pymcrstar = pymc.Uniform(
                             'Rstar',
-                            lower=priors['R*'] + 1e1 * priors['R*_lowerr'],
-                            upper=priors['R*'] + 1e1 * priors['R*_uperr'],
+                            lower=priors['R*'] + 3e1 * priors['R*_lowerr'],
+                            upper=priors['R*'] + 3e1 * priors['R*_uperr'],
                         )
                         prior_ranges['Rstar'] = [
                             priors['R*'] + 1e1 * priors['R*_lowerr'],
