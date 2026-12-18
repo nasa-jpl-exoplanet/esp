@@ -28,6 +28,8 @@ def plot_spectrum(
     molecules,
     fluxDepth_by_molecule,
     Hsscaling,
+    wavelength_um_raw=False,
+    fluxDepth_raw=False,
     plottype='Ariel',
     verbose=False,
 ):
@@ -53,17 +55,19 @@ def plot_spectrum(
     plt.ylabel(str('$(R_p/R_*)^2$ [%]'), fontsize=14)
 
     # plot the true (model) spectrum - raw
-    #  (this is for testing higher resolution cross-sections
-    #   but currently raw and rebin are the same thing)
-    # plt.plot(
-    #    wavelength_um_raw,
-    #    fluxDepth_raw,
-    #    color='palegoldenrod',
-    #    ls='-',
-    #    lw=1,
-    #    zorder=1,
-    #    label='truth raw',
-    # )
+    #  this is for testing higher resolution cross-sections
+    #  but before the hiresXSlib update, raw and rebin were the same thing
+    # if np.any(wavelength_um_raw) is not False:
+    if wavelength_um_raw is not False:
+        plt.plot(
+            wavelength_um_raw,
+            fluxDepth_raw,
+            color='palegoldenrod',
+            ls='-',
+            lw=1,
+            zorder=1,
+            label='truth raw',
+        )
     # plot the true (model) spectrum - binned
     plt.plot(
         wavelength_um,
@@ -424,6 +428,9 @@ def plot_depthprobed(
     # reverse the y-axis so 10 bar is at the bottom
     ylims = plt.ylim()
     plt.ylim(ylims[1], ylims[0])
+    # for hires spectra going up to 50um, reduce the spectral range
+    if plt.xlim()[1] > 10:
+        plt.xlim(0.0, 8.0)
 
     if 'CTP' in model_params:
         # dashed line showing the cloud deck

@@ -24,6 +24,7 @@ def make_cerberus_atmos(
     chemistry='TEC',
     teagrid=None,
     mixratios=None,
+    hiresXSlib=False,
     improvedBoundaryCondition=True,
     extendedBoundaryCondition=False,
     verbose=False,
@@ -100,6 +101,9 @@ def make_cerberus_atmos(
         Hsmax=runtime['cerberus_crbmodel_Hsmax'].value(),
         solrad=runtime['cerberus_crbmodel_solrad'].value(),
         break_down_by_molecule=True,
+        # TEMP FOR DEBUGGING (retrievals already do this faster version)
+        # break_down_by_molecule=False,
+        hiresXSlib=hiresXSlib,
         improvedBoundaryCondition=improvedBoundaryCondition,
         extendedBoundaryCondition=extendedBoundaryCondition,
         verbose=verbose,

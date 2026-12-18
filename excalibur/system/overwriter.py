@@ -341,7 +341,7 @@ def ppar():
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
         "c": {
-            't0': 60149.24890006642,
+            't0': 60149.25540636261,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         },
     }
@@ -1325,7 +1325,7 @@ def ppar():
     }
     overwrite["WASP-63"] = {
         "b": {
-            't0': 55921.14129777076,
+            't0': 55921.14141592234,
             't0_ref': 'ESP JWST-NIRSPEC-NRS-F290LP-G395H',
         }
     }
