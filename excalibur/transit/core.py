@@ -84,6 +84,7 @@ pymclog.setLevel(logging.ERROR)
 
 dctxt = None
 ctxt = None
+ssc = syscore.ssconstants()
 
 
 # GMR: Gregoire s legacy
@@ -236,7 +237,6 @@ def norm_jwst(cal, tme, fin, ext, out, selftype, verbose=False, test=None):
         cal['data']['IGNORED'] = cal['data']['IGNORED'][:test]
         pass
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     spectra = np.array(cal['data']['SPECTRUM'])
     wave = np.array(cal['data']['WAVE'])
 
@@ -487,7 +487,6 @@ def norm(cal, tme, fin, ext, out, selftype, verbose=False):
     '''
     normed = False
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     spectra = cal['data']['SPECTRUM']
     wave = cal['data']['WAVE']
     time = np.array(cal['data']['TIME'])
@@ -1420,7 +1419,6 @@ def hstwhitelight(
     G. ROUDIER: Combined orbital parameters recovery
     '''
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     candidates = list(map(chr, range(97, 123)))
     planetloop = []
     for nrm in allnrm:
@@ -2031,7 +2029,6 @@ def jwstwl(
     ]
     prc = [100, 99, 95, 68, 50]
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     for pln in planetloop:
         out['data'][pln] = {}
         for det in nrm['data'][pln]['wavet']:
@@ -2046,6 +2043,10 @@ def jwstwl(
                 whtsep = []
                 validl = []
                 stdl = []
+                # GMR: FOR IM TEST ONLY SYMMETRIC LC (SPEED UP)
+                maxz = np.abs(np.nanmax(nrm['data'][pln]['z'][det][vis]))
+                minz = np.abs(np.nanmin(nrm['data'][pln]['z'][det][vis]))
+                zlim = np.min([minz, maxz])
                 for wvs, nsp, tim, sep in zip(
                     nrm['data'][pln]['wave'][det][vis],
                     nrm['data'][pln]['nspec'][det][vis],
@@ -2053,6 +2054,10 @@ def jwstwl(
                     nrm['data'][pln]['z'][det][vis],
                 ):
                     select = (wvs >= lwv) & (wvs <= mwv)
+                    # GMR: FOR IM TEST ONLY SYMMETRIC LC (SPEED UP)
+                    if np.abs(sep) > zlim:
+                        select = []
+                        pass
                     if np.sum(select):
                         if verbose:
                             prclist = [
@@ -2205,9 +2210,29 @@ def jwstwl(
                         nodes.append(pymcinc)
                         nodeshape.append(1)
                         pass
+                    # RSTAR
+                    if priors['M*'] > 0.7:
+                        pymcrstar = pymc.Uniform(
+                            'Rstar',
+                            lower=priors['R*'] + 1e1 * priors['R*_lowerr'],
+                            upper=priors['R*'] + 1e1 * priors['R*_uperr'],
+                        )
+                        prior_ranges['Rstar'] = [
+                            priors['R*'] + 1e1 * priors['R*_lowerr'],
+                            priors['R*'] + 1e1 * priors['R*_uperr'],
+                        ]
+                        prior_center['Rstar'] = priors['R*']
+                        nodes.append(pymcrstar)
+                        nodeshape.append(1)
+                        pass
+                    else:
+                        fixedpars['Rstar'] = priors['R*']
+                        pass
 
                     # INSTRUMENT MODEL - ALWAYS LAST
-                    selectfit = np.abs(np.array(whtsep)) > (1.0 + 2.0 * rpors)
+                    # GMR: T0 SHOULD HAVE BEEN NAILED DOWN BY NOW BUT NOT RS
+                    # BOOSTING TO 4
+                    selectfit = np.abs(np.array(whtsep)) > (1.0 + 4 * rpors)
                     nodeshape.append(int(rtp['transit_imo'].value()))
 
                     # CONTEXT
@@ -2217,10 +2242,11 @@ def jwstwl(
                             'ecc': priors[pln]['ecc'],
                             'lclds': lclds,
                             'period': priors[pln]['period'],
+                            'sma': priors[pln]['sma'],
                             'smaors': priors[pln]['sma']
                             / priors['R*']
                             / ssc['Rsun/AU'],
-                            'time': nrm['data'][pln]['time'][det][vis],
+                            'time': np.array(whttim),
                             'tmjd': tmjd,
                             'visits': nrm['data'][pln]['visits'][det],
                             'ginc': priors[pln]['inc'],
@@ -2252,6 +2278,12 @@ def jwstwl(
                     )
                     allcenim = [lmout.params[k].value for k in lmout.params]
                     allstdim = [lmout.params[k].stderr for k in lmout.params]
+                    # if debug:
+                    #    plt.figure()
+                    #    plt.plot(np.array(whttim)[selectfit], np.array(wht)[selectfit])
+                    #    plt.plot(whttim, orbitalim(whttim, allcenim))
+                    #    plt.show()
+                    #    pass
                     for ic, coef in enumerate(
                         np.arange(int(rtp['transit_imo'].value()))
                     ):
@@ -2269,8 +2301,6 @@ def jwstwl(
                         nodes.append(pymcim)
                         pymcim = None
                         pass
-
-                    # FIXED ORBITAL SOLUTION
                     TensorModel = TensorShell()
 
                     def LogLH(_, nodes):
@@ -2554,7 +2584,6 @@ def whitelight(
     G. ROUDIER: Orbital parameters recovery
     '''
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     planetloop = [
         thisp
         for thisp in map(chr, range(97, 123))
@@ -3751,7 +3780,6 @@ def jwstspectrum(
         pass
 
     spr = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     for pln in nrm['data']:
         log.info('>--< Planet %s >', pln)
         out['data'][pln] = {}
@@ -4173,7 +4201,6 @@ def spectrum(
     G. ROUDIER: Exoplanet spectrum recovery
     '''
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     planetloop = [p for p in nrm['data'].keys() if nrm['data'][p]['visits']]
     for p in planetloop:
         out['data'][p] = {'LD': []}
@@ -4773,11 +4800,18 @@ def orbital(*whiteparams):
         else:
             t2zt0 = float(lcnodes[1])
             pass
+        if 'Rstar' in ctxt.fixedpars:
+            smm = ctxt.smaors
+            pass
+        else:
+            smm = ctxt.sma / lcnodes[3] / ssc['Rsun/AU']
+            pass
+
         omz, _pmph = tm.time2z(
             ctxt.time,
             t2zinc,
             t2zt0,
-            ctxt.smaors,
+            smm,
             ctxt.period,
             ctxt.ecc,
         )
@@ -4794,8 +4828,12 @@ def orbital(*whiteparams):
             g8=ctxt.lclds[7],
         ) * orbitalim(ctxt.time, imnodes)
         pass
-
-    out = [o for o, s in zip(out, ctxt.selectfit) if s]
+    if np.sum(ctxt.selectfit) in [ctxt.selectfit.size]:
+        out = list(out)
+        pass
+    else:
+        out = [o for o, s in zip(out, ctxt.selectfit) if s]
+        pass
     return out
 
 
@@ -5603,7 +5641,6 @@ def norm_spitzer(cal, tme, fin, out, selftype):
         badmask = np.zeros(out['data'][p]['TIME'].shape).astype(bool)
 
         # estimate transit duration
-        ssc = syscore.ssconstants()
         smaors = fin['priors'][p]['sma'] / fin['priors']['R*'] / ssc['Rsun/AU']
         tdur = fin['priors'][p]['period'] / (np.pi) / smaors
         pdur = 1.75 * tdur / fin['priors'][p]['period']
@@ -5737,7 +5774,6 @@ def lightcurve_jwst_niriss(
 
     wl = False
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     planetloop = list(nrm['data'].keys())
 
     for p in planetloop:
@@ -5928,7 +5964,6 @@ def jwst_niriss_spectrum(nrm, fin, out, selftype, wht, method='lm'):
     '''
     spec = False
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     planetloop = list(nrm['data'].keys())
 
     for p in planetloop:
@@ -6139,7 +6174,6 @@ def lightcurve_spitzer(nrm, fin, out, selftype, fltr, hstwhitelight_sv):
     '''
     wl = False
     priors = fin['priors'].copy()
-    ssc = syscore.ssconstants()
     planetloop = list(nrm['data'].keys())
 
     for p in planetloop:
