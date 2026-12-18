@@ -109,6 +109,7 @@ def simulate_spectra(
     ancil_dict,
     runtime,
     out,
+    debug=False,
     verbose=False,
 ):
     '''
@@ -136,20 +137,21 @@ def simulate_spectra(
 
     # specify which models should be calculated (use these as keys within data)
     atmosModels = [
-        'cerberus',
+        # 'cerberus',
         # 'cerberusNonisothermal',
         # 'cerberusTEA',
         # 'cerberusTEANonisothermal',
         'cerberusTEAgrid',
-        'cerberusTEAgridNonisothermal',
+        # 'cerberusTEAgridNonisothermal',
         # 'cerberusNoclouds',
         # 'cerberusNocloudsNonisothermal',
         # 'cerberusTEANoclouds',
-        'cerberusTEAgridNoclouds',
+        # 'cerberusTEAgridNoclouds',
         # 'cerberuslowmmw',
         # 'cerberuslowmmwNoclouds',
-        'cerberusGemliNoclouds',
-        'cerberusWaterNoclouds',
+        # 'cerberusGemliNoclouds',
+        # 'cerberusWaterNoclouds',
+        'cerberusTEAgridHIRES',
     ]
 
     if testTarget:
@@ -168,7 +170,7 @@ def simulate_spectra(
         + str(runtime['cerberus_crbmodel_Hsmax'].value())
         + 'scaleHeights'
     )
-    interp_tea = get_TEA_grid(modelName)
+    interp_tea = get_TEA_grid(modelName, debug=debug)
 
     solarCtoO = 0.54951
 
@@ -238,7 +240,6 @@ def simulate_spectra(
                 runtime,
                 verbose=verbose,
             )
-
         if ariel_instrument:
             # asdf : LATER : add in uncertainty scatter to these model parameters
             model_params = {
@@ -521,25 +522,25 @@ def simulate_spectra(
                             ]:
                                 model_params[paramName] = cloudParams[paramName]
 
-                    if 'R' in atmosModel:
-                        iwave1 = atmosModel.index('R')
-                        # print('atmosModel',atmosModel)
-                        Nhires = atmosModel[iwave1 + 1 :]
-                        # Nhires = int(atmosModel[iwave1+1:])
-                        # print('Nhires',Nhires)
-                        wavelength_um = np.logspace(-0.5, 1.0, int(Nhires))
-                    else:
-                        wavelength_um = ariel_instrument['wavelength']
+                    wavelength_um = ariel_instrument['wavelength']
 
                     if not xslib['STATUS'][-1]:
                         tempspc = {
-                            'data': {planet_letter: {'WB': wavelength_um}}
+                            'data': {
+                                planet_letter: {
+                                    'WB': ariel_instrument['wavelength'],
+                                    'WBlo': ariel_instrument['wavelow'],
+                                    'WBhi': ariel_instrument['wavehigh'],
+                                }
+                            }
                         }
                         if verbose:
                             print('CALCulating cross-sections START')
                         _ = myxsecs(tempspc, runtime, xslib)
                         if verbose:
                             print('CALCulating cross-sections DONE')
+                            pass
+                        pass
                     else:
                         # make sure that it exists for this planet letter
                         if planet_letter in xslib['data']:
@@ -554,6 +555,31 @@ def simulate_spectra(
                             xslib['data'][planet_letter] = xslib['data'][
                                 existingPlanetLetter
                             ]
+
+                    if 'HIRES' in atmosModel:
+                        # Switch to a higher resolution wavelength grid
+                        #  (use the same grid as in xslib)
+                        #
+                        # print('increasing # waves from', len(wavelength_um))
+                        # nugridhires = np.logspace(
+                        #    np.log10(199.9932685482632),
+                        #    np.log10(33333.333333333336),
+                        #    76744,
+                        # )
+                        # wavelength_um = (1e4 / nugridhires)[::-1]
+                        thisxslib = xslib['data'][planet_letter]['XSECS']
+                        species = list(thisxslib.keys())
+                        # the molecules/atoms should all have the same NUgrid
+                        # so just pick the first one and use that for hires calc
+                        # print('   species[0]',species[0])
+                        wavelength_um = (
+                            1e4 / thisxslib[species[0]]['SPLNUhires'][::-1]
+                        )
+                        # print('increasing # waves to  ', len(wavelength_um))
+                        # print('wave span', wavelength_um[0], wavelength_um[-1])
+                        hiresXSlib = True
+                    else:
+                        hiresXSlib = False
                     (
                         fluxDepth,
                         fluxDepth_by_molecule,
@@ -569,6 +595,7 @@ def simulate_spectra(
                         chemistry=chemistry,
                         teagrid=teagrid,
                         mixratios=mixratio,
+                        hiresXSlib=hiresXSlib,
                     )
                     # pressures should be the same thing as pressure
                     if np.any(pressures != pressure):
@@ -777,8 +804,10 @@ def simulate_spectra(
                         molecules,
                         fluxDepth_by_molecule_rebin,
                         out['data'][planet_letter][atmosModel]['Hs'],
-                        verbose=False,
-                        # verbose=verbose,
+                        wavelength_um_raw=wavelength_um,  # option for raw HIRES
+                        fluxDepth_raw=fluxDepth,
+                        # verbose=False,
+                        verbose=verbose,
                     )
                 )
                 out['data'][planet_letter][atmosModel][
@@ -797,19 +826,20 @@ def simulate_spectra(
                     molecules,
                     fluxDepth_by_molecule_rebin,
                     out['data'][planet_letter][atmosModel]['Hs'],
-                    verbose=False,
-                    # verbose=verbose,
+                    # verbose=False,
+                    verbose=verbose,
                 )
                 out['data'][planet_letter][atmosModel]['plot_depthprobed'] = (
                     plot_depthprobed(
                         target,
                         planet_letter,
                         model_params,
-                        wavelength_um_rebin,
+                        wavelength_um,
+                        # wavelength_um_rebin,
                         pressure,
                         opticalDepthProfiles,
-                        verbose=False,
-                        # verbose=verbose,
+                        # verbose=False,
+                        verbose=verbose,
                     )
                 )
                 out['data'][planet_letter][atmosModel][
@@ -820,6 +850,7 @@ def simulate_spectra(
                     moleculeProfiles,
                     pressure,
                     temperature=model_params['temperatures'],
+                    # verbose=False,
                     verbose=verbose,
                 )
 
