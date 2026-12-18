@@ -101,6 +101,8 @@ def make_cerberus_atmos(
         Hsmax=runtime['cerberus_crbmodel_Hsmax'].value(),
         solrad=runtime['cerberus_crbmodel_solrad'].value(),
         break_down_by_molecule=True,
+        # TEMP FOR DEBUGGING (retrievals already do this faster version)
+        # break_down_by_molecule=False,
         hiresXSlib=hiresXSlib,
         improvedBoundaryCondition=improvedBoundaryCondition,
         extendedBoundaryCondition=extendedBoundaryCondition,
