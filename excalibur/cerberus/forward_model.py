@@ -456,7 +456,7 @@ class crbFM:
                 )
                 tau_by_molecule[molecule][cloudtopindex, :] = myspl(
                     10.0**cloudtp
-                    )
+                )
             # adjust rp0 based on the cloudtop
             ctpdpress = 10.0**cloudtp - pressure[cloudtopindex]
             ctpdz = np.abs(
@@ -703,7 +703,9 @@ def gettau(
                 pass
             else:
                 if elem in atomlist:
-                    log.error('ERROR! atom should be done inside xslib now! %s', elem)
+                    log.error(
+                        'ERROR! atom should be done inside xslib now! %s', elem
+                    )
                     interp_atom = (
                         excalibur.cerberus.forward_model.ctxt.atom_xsec
                     )

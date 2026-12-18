@@ -162,9 +162,7 @@ def myxsecs(
         # asdf (TEMPORARY!)
         # 0.5um to 7.77um   76744 --> 41153
         # print('len check',len(nugridhires))
-        arielregion = np.where(
-            (nugridhires > 1287.0) & (nugridhires < 20000.0)
-        )
+        arielregion = np.where((nugridhires > 1287.0) & (nugridhires < 20000.0))
         nugridhires = nugridhires[arielregion]
         # print('len check',len(nugridhires))
 
