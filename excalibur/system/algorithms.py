@@ -155,6 +155,7 @@ class Finalize(dawgie.Algorithm):
                     overwritetargetname = target[:-3]
                 else:
                     overwritetargetname = target
+                    pass
                 if overwritetargetname in overwrite:
                     update = self._priority(
                         overwrite[overwritetargetname],
@@ -211,6 +212,7 @@ class Finalize(dawgie.Algorithm):
                 pass
             else:
                 self._failure(errstring)
+                pass
 
             if update:
                 _ = excalibur.lagger()
@@ -220,6 +222,7 @@ class Finalize(dawgie.Algorithm):
                 raise dawgie.NoValidOutputDataError(
                     f'No output created for SYSTEM.{self.name()}'
                 )
+            pass
         return
 
     @staticmethod
