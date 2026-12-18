@@ -1255,7 +1255,7 @@ def getxmolxs(temperaturesAndMaybePressures, xsecs, hiresXSlib=False):
     if hiresXSlib:
         if 'SPLhires2d' in xsecs:
             sigma = xsecs['SPLhires2d'](temperaturesAndMaybePressures)
-        elif:
+        else:
             Nwaves = len(xsecs['SPLhires'])
             Natmoslevels = len(temperaturesAndMaybePressures)
             sigma = np.empty((Nwaves, Natmoslevels), dtype=np.float64)
