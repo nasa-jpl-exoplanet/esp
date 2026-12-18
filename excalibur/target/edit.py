@@ -2073,6 +2073,91 @@ def targetlist():
     TOI-7393 :
     TOI-7394 B :
     TOI-791 :
+    HD 148797 :
+    HD 278555 :
+    TIC 219893931 :
+    TIC 220432308 :
+    TIC 237254473 :
+    TOI-1154 :
+    TOI-1245 :
+    TOI-1262 :
+    TOI-1281 :
+    TOI-1355 :
+    TOI-1432 :
+    TOI-1435 :
+    TOI-1441 :
+    TOI-1699 :
+    TOI-2079 :
+    TOI-213 :
+    TOI-214 :
+    TOI-2238 :
+    TOI-2245 :
+    TOI-2287 :
+    TOI-2293 :
+    TOI-2392 :
+    TOI-2426 :
+    TOI-2441 :
+    TOI-248 :
+    TOI-2535 :
+    TOI-2540 :
+    TOI-3585 :
+    TOI-3851 :
+    TOI-426 :
+    TOI-4307 :
+    TOI-4310 :
+    TOI-4324 :
+    TOI-435 :
+    TOI-4468 :
+    TOI-4499 :
+    TOI-4567 :
+    TOI-4596 :
+    TOI-4616 :
+    TOI-4724 :
+    TOI-4851 :
+    TOI-5120 :
+    TOI-5165 :
+    TOI-5177 :
+    TOI-5217 :
+    TOI-5289 :
+    TOI-5493 :
+    TOI-5531 :
+    TOI-5543 :
+    TOI-5646 :
+    TOI-5696 :
+    TOI-5699 :
+    TOI-5730 :
+    TOI-5739 :
+    TOI-5807 :
+    TOI-5893 :
+    TOI-5947 :
+    TOI-5958 :
+    TOI-5961 :
+    TOI-5968 :
+    TOI-5997 :
+    TOI-6098 :
+    TOI-6174 :
+    TOI-6310 :
+    TOI-6434 :
+    TOI-6450 :
+    TOI-6457 :
+    TOI-6647 :
+    TOI-6649 :
+    TOI-6662 :
+    TOI-6729 :
+    TOI-6842 :
+    TOI-6981 :
+    TOI-7025 :
+    TOI-713 :
+    TOI-7176 :
+    TOI-7182 :
+    TOI-7389 :
+    TOI-7391 :
+    TOI-7550 :
+    TOI-783 :
+    TOI-786 :
+    TOI-789 :
+    TOI-797 :
+    TOI-873 :
     testJup :
     '''
 
