@@ -88,6 +88,7 @@ class crbFM:
         - VMR profile
         - MMW profile
         '''
+
         if planet is None:
             planet = ctxt.planet
         if orbp is None:
@@ -363,22 +364,31 @@ class crbFM:
             log.info('>-- mmw: %s', mmw * 6.022e26)
             pass
 
-        Hs = (
-            cst.Boltzmann
-            * tpp
-            / (mmw * 1e-2 * (10.0 ** float(orbp[planet]['logg'])))
-        )  # [m]
+        g = 1e-2 * 10.0 ** float(orbp[planet]['logg'])  # mks conversion
+        Hs = cst.Boltzmann * tpp / mmw / g  # [m]
 
         # some trouble with cold (<300 K) planets.  deal with NaNs
         badHs = np.where(~np.isfinite(Hs))
         Hs[badHs] = 0
 
-        # when the Pressure grid is log-spaced, rdz is a constant
-        #  drop dz[] and dzprime[] arrays and just use this constant instead
-        dz = 2 * abs(Hs / 2.0 * np.log(1.0 + dPoverP))
-
-        # CB, the linspace was adapted in the case of constant dz
+        dz = np.abs(Hs * np.log(1.0 + dPoverP))
         z = np.concatenate(([0], np.cumsum(dz[:-1])))
+
+        # vertical integral with varying Hs,mu,logg
+        newdz = []
+        newz = []
+        znow = 0
+        for H in Hs:  # Hs here is scale height assuming constant logg
+            if len(newz) > 0:
+                znow += newdz[-1]
+
+            gFactor = 1  # this gives same as constant-logg case above
+            gFactor = ((rp0 + znow) / rp0) ** 2
+
+            newdz.append(np.abs(H * np.log(1.0 + dPoverP) * gFactor))
+            newz.append(znow)
+        dz = np.array(newdz)
+        z = np.array(newz)
 
         rho = pressure * 1e5 / (cst.Boltzmann * tpp)
         tau, tau_by_molecule, wtau = gettau(
@@ -404,13 +414,12 @@ class crbFM:
             hazeloc,
             hazethick,
             atom_data,
+            break_down_by_molecule=break_down_by_molecule,
             hiresXSlib=hiresXSlib,
             debug=debug,
             improvedBoundaryCondition=improvedBoundaryCondition,
             extendedBoundaryCondition=extendedBoundaryCondition,
         )
-        # for mole in tau_by_molecule.keys():
-        #    print('tau check', mole, np.median(tau_by_molecule[mole]))
         if not break_down_by_molecule:
             tau_by_molecule = {}
             pass
@@ -435,29 +444,22 @@ class crbFM:
                 tau_by_molecule[molecule][:cloudtopindex, :] = 0.0
 
             # 3) interpolate atmos depth within that cell
-            for waveindex in np.arange(wtau.size):
+            # if p was logged so linear spacing, then use faster np.interp
+            myspl = itp(reversep, np.asarray(tau)[::-1, :], axis=0)
+            tau[cloudtopindex, :] = myspl(10.0**cloudtp)
+
+            for molecule in molecules:
                 myspl = itp(
-                    reversep, np.asarray(tau[:, waveindex]).flatten()[::-1]
+                    reversep,
+                    np.asarray(tau_by_molecule[molecule])[::-1, :],
+                    axis=0,
                 )
-
-                tau[cloudtopindex, waveindex] = myspl(10.0**cloudtp)
-
-                for molecule in molecules:
-                    myspl = itp(
-                        reversep,
-                        np.asarray(
-                            tau_by_molecule[molecule][:, waveindex]
-                        ).flatten(),
+                tau_by_molecule[molecule][cloudtopindex, :] = myspl(
+                    10.0**cloudtp
                     )
-                    tau_by_molecule[molecule][cloudtopindex, waveindex] = myspl(
-                        10.0**cloudtp
-                    )
-                    # tau_by_molecule[molecule][:cloudtopindex, waveindex] = 0.
-                pass
-
             # adjust rp0 based on the cloudtop
             ctpdpress = 10.0**cloudtp - pressure[cloudtopindex]
-            ctpdz = abs(
+            ctpdz = np.abs(
                 Hs[cloudtopindex]
                 / 2.0
                 * np.log(1.0 + ctpdpress / pressure[cloudtopindex])
@@ -624,6 +626,7 @@ def gettau(
     hazeloc,
     hazethick,
     atom_data,
+    break_down_by_molecule=False,
     hiresXSlib=False,
     debug=False,
     improvedBoundaryCondition=True,
@@ -700,6 +703,7 @@ def gettau(
                 pass
             else:
                 if elem in atomlist:
+                    log.error('ERROR! atom should be done inside xslib now! %s', elem)
                     interp_atom = (
                         excalibur.cerberus.forward_model.ctxt.atom_xsec
                     )
@@ -728,14 +732,27 @@ def gettau(
             pass
         else:
             if elem in hitemplist or elem in xmollist:
-                # getxmolxs() is for EXOMOL format
-                # absorb() is for HITRAN format (moved inside core/myxsecs)
-                # note that HITRAN version is not used here anymore
+                if hiresXSlib and (elem in xmollist):
+                    # hires EXOMOL interpolator is a function of T and P
+                    # TandmaybeP = list(zip(pressure, temp))
 
-                # EXOMOL HILL ET AL. 2013 ----------------------------------
+                    # TEMPORARY WAY TO HANDLE UPPER EDGE TO P-GRID (.hdf files)
+                    pressuremod = np.maximum(pressure, 1.0e-5)
+                    # hmm, no effect!?
+                    TandmaybeP = list(zip(pressuremod, temp))
+                else:
+                    # original lores EXOMOL is a function of only T
+                    # HITEMP is only a function of T, even if hires
+                    TandmaybeP = temp
+
                 sigma, lsig = getxmolxs(
-                    temp, xsecs[elem], hiresXSlib=hiresXSlib
+                    TandmaybeP, xsecs[elem], hiresXSlib=hiresXSlib
                 )  # cm^2/mol
+                if sigma.shape[0] != wgrid.size:
+                    # print('FLIPPING THIS SIGMA', elem)
+                    sigma = sigma.T
+                # else:
+                #    print('NOT FLIPPING THIS SIGMA', elem)
 
                 # special inclusion of the Hartley-band cross-section for ozone
                 if elem == 'O3':
@@ -861,7 +878,6 @@ def gettau(
         sigma, lsig = getciaxs(
             temp, xsecs[cia], hiresXSlib=hiresXSlib
         )  # cm^5/mol^2
-        # sigma.shape(n_waves, n_pressure)
         sigma = np.array(sigma) * 1e-10  # m^5/mol^2
         if True in (sigma < 0):
             sigma[sigma < 0] = 0e0
@@ -895,7 +911,10 @@ def gettau(
     badtau = np.where(~np.isfinite(toptau_by_molecule['rayleigh']))
     toptau_by_molecule['rayleigh'][badtau] = 0
 
-    tau_by_molecule['rayleigh'] = (fH2 * rho * np.array(len(rho) * [sigma]).T).T
+    # tau_by_molecule['rayleigh'] = (fH2 * rho * np.array(len(rho) * [sigma]).T).T
+    tau_by_molecule['rayleigh'] = (
+        fH2 * rho * np.broadcast_to(sigma[:, None], (len(sigma), len(rho)))
+    ).T
     badtau = np.where(~np.isfinite(tau_by_molecule['rayleigh']))
     tau_by_molecule['rayleigh'][badtau] = 0
 
@@ -1010,10 +1029,14 @@ def gettau(
     tau = 2e0 * np.asmatrix(dlarray) * np.asmatrix(tau)
 
     molecules = tau_by_molecule.keys()
-    for molecule in molecules:
-        tau_by_molecule[molecule] = (
-            2e0 * np.asmatrix(dlarray) * np.asmatrix(tau_by_molecule[molecule])
-        )
+    if break_down_by_molecule:
+        for molecule in molecules:
+            tau_by_molecule[molecule] = (
+                2e0
+                * np.asmatrix(dlarray)
+                * np.asmatrix(tau_by_molecule[molecule])
+            )
+            pass
         pass
 
     # include the upper boundary condition on atmosphere here, after line integral
@@ -1222,38 +1245,59 @@ def getatomxs(temp, pressure, wgrid, interpolator):
 
 # --------------------------------------------------------------------
 # -- EXOMOL ----------------------------------------------------------
-def getxmolxs(temp, xsecs, hiresXSlib=False):
+def getxmolxs(temperaturesAndMaybePressures, xsecs, hiresXSlib=False):
     '''
     G. ROUDIER: Wrapper around EXOMOL Cerberus library
     Also used to read HITRAN data (saved by myxsecs in same format as XOMOL)
+    Note that some xslib interpolator are 2-D : both T and P dependence included
+    So for hires EXOMOL data (and atomic species) the input values are T,P
     '''
     if hiresXSlib:
-        sigma = np.array([thisspl(temp) for thisspl in xsecs['SPLhires']])
+        if 'SPLhires2d' in xsecs:
+            sigma = xsecs['SPLhires2d'](temperaturesAndMaybePressures)
+        elif:
+            Nwaves = len(xsecs['SPLhires'])
+            Natmoslevels = len(temperaturesAndMaybePressures)
+            sigma = np.empty((Nwaves, Natmoslevels), dtype=np.float64)
+            for i, thisspl in enumerate(xsecs['SPLhires']):
+                sigma[i] = thisspl(temperaturesAndMaybePressures)
         nu = np.array(xsecs['SPLNUhires'])
     else:
-        sigma = np.array([thisspl(temp) for thisspl in xsecs['SPL']])
+        sigma = np.array(
+            [thisspl(temperaturesAndMaybePressures) for thisspl in xsecs['SPL']]
+        )
         nu = np.array(xsecs['SPLNU'])
-    select = np.argsort(nu)
-    nu = nu[select]
-    sigma = sigma[select]
+
+        # sorting by wavelength should already be done inside of xsec
+        # (can cause problems for new method above, with nu under the hood)
+        select = np.argsort(nu)
+        nu = nu[select]
+        sigma = sigma[select]
+        pass
+
     return sigma, nu
 
 
 # ------------------------- ------------------------------------------
 # -- CIA -- ----------------------------------------------------------
-def getciaxs(temp, xsecs, hiresXSlib=False):
+def getciaxs(temperatures, xsecs, hiresXSlib=False):
     '''
     G. ROUDIER: Wrapper around CIA Cerberus library
     '''
     if hiresXSlib:
-        sigma = np.array([thisspl(temp) for thisspl in xsecs['SPLhires']])
+        if 'SPLhires2d' in xsecs:
+            sigma = xsecs['SPLhires2d'](temperatures)
+        else:
+            sigma = np.array(
+                [thisspl(temperatures) for thisspl in xsecs['SPLhires']]
+            )
         nu = np.array(xsecs['SPLNUhires'])
     else:
-        sigma = np.array([thisspl(temp) for thisspl in xsecs['SPL']])
+        sigma = np.array([thisspl(temperatures) for thisspl in xsecs['SPL']])
         nu = np.array(xsecs['SPLNU'])
-    select = np.argsort(nu)
-    nu = nu[select]
-    sigma = sigma[select]
+        select = np.argsort(nu)
+        nu = nu[select]
+        sigma = sigma[select]
     return sigma, nu
 
 
