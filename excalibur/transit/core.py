@@ -2233,6 +2233,13 @@ def jwstwl(
                     # GMR: T0 SHOULD HAVE BEEN NAILED DOWN BY NOW BUT NOT RS
                     # BOOSTING TO 4
                     selectfit = np.abs(np.array(whtsep)) > (1.0 + 4 * rpors)
+                    # This will cause things to break if for whatever reasons
+                    # selecfit is empty
+                    if np.sum(selectfit) < int(rtp['transit_imo'].value()) + 2:
+                        selectfit = np.abs(np.array(whtsep)) > (1.0 + rpors)
+                        pass
+                    # Note for later:
+                    # If the second is still empty we should jump the boat
                     nodeshape.append(int(rtp['transit_imo'].value()))
 
                     # CONTEXT
