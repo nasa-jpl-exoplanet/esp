@@ -823,7 +823,7 @@ def finalizeversion():
 # -- FORCE PRIOR PARAMETERS -- ---------------------------------------
 def forcepar(overwrite, out, verbose=False):
     '''
-    G. ROUDIER: Completes/Overrides parameters using target/edit.py
+    G. ROUDIER: Completes/Overrides parameters using system/overwriter.py
     '''
 
     forced = False  # check if any parameters are overwritten
