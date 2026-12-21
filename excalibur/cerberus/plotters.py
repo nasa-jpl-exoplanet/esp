@@ -2156,23 +2156,29 @@ def plot_HIRESxsecs_vsT(
     for itemp, temp in enumerate(temperatures[Tselect][::-1]):
         if press is None:
             # HITEMP array is just a function of T, not T+P
-            sigma = np.array(
-                [thisspl(temp) for thisspl in library[speciesName]['SPLhires']]
-            )
+            # sigma = np.array(
+            #    [thisspl(temp) for thisspl in library[speciesName]['SPLhires']]
+            # )
+            sigma = library[speciesName]['SPLhires2d']((temp))
         elif flippedTP:
-            sigma = np.array(
-                [
-                    thisspl((temp, press))
-                    for thisspl in library[speciesName]['SPLhires']
-                ]
-            )
+            # sigma = np.array(
+            #    [
+            #        thisspl((temp, press))
+            #        for thisspl in library[speciesName]['SPLhires']
+            #    ]
+            # )
+            sigma = library[speciesName]['SPLhires2d']((temp, press))
         else:
-            sigma = np.array(
-                [
-                    thisspl((press, temp))
-                    for thisspl in library[speciesName]['SPLhires']
-                ]
-            )
+            # sigma = np.array(
+            #    [
+            #        thisspl((press, temp))
+            #        for thisspl in library[speciesName]['SPLhires']
+            #    ]
+            # )
+            sigma = library[speciesName]['SPLhires2d']((press, temp))
+        # print('len check in plotter',
+        #      len(library[speciesName]['SPLNUhires']),
+        #      len(sigma))
         plt.semilogy(
             1e4 / library[speciesName]['SPLNUhires'],
             sigma,
@@ -2268,19 +2274,21 @@ def plot_HIRESxsecs_vsP(
     Pselect = np.round(np.linspace(0, len(pressures) - 1, Nplots)).astype(int)
     for ipress, press in enumerate(pressures[Pselect]):
         if flippedTP:
-            sigma = np.array(
-                [
-                    thisspl((temp, press))
-                    for thisspl in library[speciesName]['SPLhires']
-                ]
-            )
+            # sigma = np.array(
+            #    [
+            #        thisspl((temp, press))
+            #        for thisspl in library[speciesName]['SPLhires']
+            #    ]
+            #  )
+            sigma = library[speciesName]['SPLhires2d']((temp, press))
         else:
-            sigma = np.array(
-                [
-                    thisspl((press, temp))
-                    for thisspl in library[speciesName]['SPLhires']
-                ]
-            )
+            # sigma = np.array(
+            #    [
+            #        thisspl((press, temp))
+            #        for thisspl in library[speciesName]['SPLhires']
+            #    ]
+            # )
+            sigma = library[speciesName]['SPLhires2d']((press, temp))
             pass
         plt.semilogy(
             1e4 / library[speciesName]['SPLNUhires'],

@@ -156,32 +156,21 @@ def myxsecs(
             np.log10(33333.333333333336),
             76744,
         )
+
+        # **** reduce the coverage to just the Ariel region! ****
+        # (** actually the wave grid should be passed in **)
+        # asdf (TEMPORARY!)
+        # 0.5um to 7.77um   76744 --> 41153
+        # print('len check',len(nugridhires))
+        arielregion = np.where((nugridhires > 1287.0) & (nugridhires < 20000.0))
+        nugridhires = nugridhires[arielregion]
+        # print('len check',len(nugridhires))
+
         nugridFactor = nugridhires[1] / nugridhires[0]
         nugridhires_loedge = nugridhires / np.sqrt(nugridFactor)
         nugridhires_hiedge = nugridhires * np.sqrt(nugridFactor)
         wgridhires = (1e4 / nugridhires)[::-1]
-
-        if len(nugridhires) == 666:
-            # actually dont do this
-            #  unless you're sure you get the half-cell edge regions
-            print('  CUT it down to just this filters range (save memory/cpu)')
-            maxwave = -666.0
-            minwave = 666.0
-            for p in spc['data'].keys():
-                if len(p) == 1:
-                    minwave = np.min([minwave, np.min(spc['data'][p]['WB'])])
-                    maxwave = np.max([maxwave, np.max(spc['data'][p]['WB'])])
-            print('    min,max wave for this filter', minwave, maxwave)
-            keep = np.where(
-                (nugridhires_hiedge > 1e4 / maxwave)
-                & (nugridhires_loedge < 1e4 / minwave)
-            )
-            nugridhires = nugridhires[keep]
-            nugridhires_loedge = nugridhires_loedge[keep]
-            nugridhires_hiedge = nugridhires_hiedge[keep]
-            wgridhires = (1e4 / nugridhires)[::-1]
-            print('nugridhires', nugridhires[0], nugridhires[-1])
-            print('wgridhires', wgridhires[0], wgridhires[-1])
+        # print(' hires wave range:', wgridhires[0], wgridhires[-1])
 
     # if 'WBhires' in spc['data']:
     #     wgridhires = spc['data']['WBhires']
@@ -353,10 +342,34 @@ def myxsecs(
                                 (hdf_pressures, hdf_temperatures),
                                 xsecs,
                                 bounds_error=False,
-                                fill_value=None,
+                                fill_value=0,
                             )
                             library[myexomol]['SPLhires'].append(myspl)
                             pass
+
+                        trimregion = np.where(
+                            (hdf_wavenos >= nugridhires[0] * 0.99999)
+                            & (hdf_wavenos <= nugridhires[-1] * 1.00001)
+                        )
+                        hdf_xsecs_trimmed = hdf_xsecs[:, :, trimregion[0]]
+                        # print('trim checking', hdf_xsecs_trimmed.shape)
+                        # print(
+                        #    'trimmed grid range',
+                        #    1.0e4 / hdf_wavenos[trimregion][0],
+                        #    1.0e4 / hdf_wavenos[trimregion][-1],
+                        # )
+                        # MAKE SURE GRIDS MATCH!!!
+                        # (ideally grid is created after hdf read in)
+
+                        # actually 2-D interpolator -
+                        #   T+P on 1 axis and wavelength hidden on the other
+                        myspl = RegularGridInterpolator(
+                            (hdf_pressures, hdf_temperatures),
+                            hdf_xsecs_trimmed,
+                            bounds_error=False,
+                            fill_value=0,
+                        )
+                        library[myexomol]['SPLhires2d'] = myspl
                         pass
                     pass
                 else:
@@ -371,7 +384,7 @@ def myxsecs(
             plot_xsecs_vsT(myexomol, 'EXOMOL', library, spc, p)
             # if hi-res opacity is available, make two additional plots
             #  (one as a function of T; one as a function of P)
-            if 'SPLhires' in library[myexomol]:
+            if 'SPLhires2d' in library[myexomol]:
                 plt.subplot(1, 3, 2)
                 plot_HIRESxsecs_vsT(
                     myexomol,
@@ -495,13 +508,30 @@ def myxsecs(
                             fill_value=0,
                         )
                         library[mycia]['SPLhires'].append(myspl)
-                    pass
+                        pass
+                    # oh dear. the wavelength grid for CIAs is diff from EXOMOL
+                    # has to be interpolated onto the hires nugrid
+                    waveinterper = itp(
+                        nugriddata,
+                        sigma2d,
+                        bounds_error=False,
+                        fill_value=0,
+                    )
+                    sigma2dhires = waveinterper(nugridhires)
+
+                    myspl = itp(
+                        (temperatures),
+                        sigma2dhires.T,
+                        bounds_error=False,
+                        fill_value=0,
+                    )
+                    library[mycia]['SPLhires2d'] = myspl
                 pass
             # plot the cross-sections for this CIA species
             thisfig = plt.figure(figsize=(20, 5))
             plt.subplot(1, 3, 1)
             plot_xsecs_vsT(mycia, 'CIA', library, spc, p)
-            if 'SPLhires' in library[mycia]:
+            if 'SPLhires2d' in library[mycia]:
                 plt.subplot(1, 3, 2)
                 # set press=None to indicate that SPL is f(T), not f(T,P)
                 # temperatures = np.sort(list(set(library[mycia]['Thires'])))
@@ -708,6 +738,8 @@ def myxsecs(
                 library[ks]['nuhires'] = np.array(library[ks]['nuhires'])
                 library[ks]['Ihires'] = np.array(library[ks]['Ihires'])
                 library[ks]['Thires'] = np.array(library[ks]['Thires'])
+                savedTemparrays = []
+                savedXsecarrays = []
                 for iline in set(library[ks]['nuhires']):
                     select = library[ks]['nuhires'] == iline
                     y = library[ks]['Ihires'][select]
@@ -715,6 +747,8 @@ def myxsecs(
                     sortme = np.argsort(x)
                     x = x[sortme]
                     y = y[sortme]
+                    savedTemparrays.append(x)
+                    savedXsecarrays.append(y)
                     myspl = itp(x, y, bounds_error=False, fill_value=0)
                     library[ks]['SPLhires'].append(myspl)
                     library[ks]['SPLNUhires'].append(iline)
@@ -728,12 +762,25 @@ def myxsecs(
                 library[ks]['SPLhires'] = np.array(library[ks]['SPLhires'])[
                     reorder
                 ]
+                # a single interpolator will be a lot faster in atmos()
+                savedTemparrays = np.array(savedTemparrays)
+                savedXsecarrays = np.array(savedXsecarrays)
+                #  oh wait, no good.  this doesnt have the wavelength sorting!
+                myspl = itp(
+                    savedTemparrays[0],
+                    savedXsecarrays,  # works (no crash)
+                    # savedXsecarrays[reorder, :],  # needs checking
+                    # savedXsecarrays.T[:, reorder],  # wrong shape
+                    bounds_error=False,
+                    fill_value=0,
+                )
+                library[ks]['SPLhires2d'] = myspl
                 pass
             # plot the cross-sections for this HITEMP species
             thisfig = plt.figure(figsize=(20, 5))
             plt.subplot(1, 3, 1)
             plot_xsecs_vsT(ks, 'HITEMP', library, spc, p)
-            if 'SPLhires' in library[ks]:
+            if 'SPLhires2d' in library[ks]:
                 plt.subplot(1, 3, 2)
                 # set press=None to indicate that SPL is f(T), not f(T,P)
                 plot_HIRESxsecs_vsT(
@@ -816,9 +863,18 @@ def myxsecs(
                     xsec_matchingwgrid[:, :, iwave],
                     # careful with values going outside of bounds
                     bounds_error=False,
-                    fill_value=None,
+                    fill_value=0,
                 )
                 library[thisatom]['SPL'].append(myspl)
+            # It's faster if it's done as a single interpolator, not a list
+            # (note that this is no longer used (SPL2d not saved in SV))
+            myspl = RegularGridInterpolator(
+                (temperatures, pressures),
+                xsec_matchingwgrid,
+                bounds_error=False,
+                fill_value=0,
+            )
+            library[thisatom]['SPL2d'] = myspl
 
             if also_hires_xsecs:
                 # also calculate atom cross-sections on a hires grid
@@ -847,12 +903,19 @@ def myxsecs(
                     myspl = RegularGridInterpolator(
                         (temperatures, pressures),
                         xsec_matchingwgridhires[:, :, iwave],
-                        # careful with values going outside of bounds
                         bounds_error=False,
-                        fill_value=None,
+                        fill_value=0,
                     )
                     library[thisatom]['SPLhires'].append(myspl)
                     pass
+                # It's faster if it's done as a single interpolator, not a list
+                myspl = RegularGridInterpolator(
+                    (temperatures, pressures),
+                    xsec_matchingwgridhires,
+                    bounds_error=False,
+                    fill_value=0,
+                )
+                library[thisatom]['SPLhires2d'] = myspl
                 pass
             # plot the cross-sections for this atom as a function of T
             thisfig = plt.figure(figsize=(20, 5))
@@ -860,7 +923,7 @@ def myxsecs(
             plot_atomxsecs_vsT(
                 thisatom, 'atom', temperatures, pressures, library, spc, p
             )
-            if 'SPLhires' in library[thisatom]:
+            if 'SPLhires2d' in library[thisatom]:
                 plt.subplot(1, 3, 2)
                 plot_HIRESxsecs_vsT(
                     thisatom,
@@ -902,7 +965,14 @@ def myxsecs(
         # out['data'][p]['XSECS'] = library
         # out['data'][p]['QTGRID'] = qtgrid
         # NEW:
-        goodparts = ['SPL', 'SPLNU', 'SPLhires', 'SPLNUhires']
+        goodparts = [
+            'SPL',
+            'SPLNU',
+            # 'SPL2d',
+            # 'SPLhires',  # don't save; SPLhires2d is better
+            'SPLNUhires',
+            'SPLhires2d',
+        ]
         shorterlibrary = {}
         for molecule, xsecs in library.items():
             shorterlibrary[molecule] = {}
@@ -2184,6 +2254,7 @@ def calculateSpectrum(
     fin,
     xsl,
     transitdata,
+    hiresXSlib=False,
     chemistry='TEC',
 ):
     '''
@@ -2219,6 +2290,7 @@ def calculateSpectrum(
         nlevels=runtime['cerberus_crbmodel_nlevels'].value(),
         Hsmax=runtime['cerberus_crbmodel_Hsmax'].value(),
         solrad=runtime['cerberus_crbmodel_solrad'].value(),
+        hiresXSlib=hiresXSlib,
     )
     spectrum = fmc.spectrum
 
@@ -2316,10 +2388,12 @@ def results(
                 if model_name in atm[p].keys():
                     models.append(model_name)
             for model_name in models:
-                if bool('TEA' in model_name):
+                if 'TEA' in model_name:
                     chemistry = 'TEA'
                 else:
                     chemistry = 'TEC'
+
+                hiresXSlib = 'HIRES' in model_name
 
                 all_traces = []
                 all_keys = []
@@ -2643,6 +2717,7 @@ def results(
                     fin,
                     xsl,
                     transitdata,
+                    hiresXSlib=hiresXSlib,
                     chemistry=chemistry,
                 )
 
@@ -2665,6 +2740,7 @@ def results(
                     fin,
                     xsl,
                     transitdata,
+                    hiresXSlib=hiresXSlib,
                     chemistry=chemistry,
                 )
                 # print('median params', tpr, tceqdict)
@@ -2734,6 +2810,7 @@ def results(
                         fin,
                         xsl,
                         transitdata,
+                        hiresXSlib=hiresXSlib,
                         chemistry=chemistry,
                     )
 
@@ -2846,6 +2923,7 @@ def results(
                             fin,
                             xsl,
                             transitdata,
+                            hiresXSlib=hiresXSlib,
                             chemistry=chemistry,
                         )
                         # check to see if this model is the best one
