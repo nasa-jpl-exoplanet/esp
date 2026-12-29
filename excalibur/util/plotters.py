@@ -55,7 +55,7 @@ def save_bokeh_toscreen(fig, visitor, headertext=' '):
 def save_plot_toscreen(fig, visitor, headertext=' '):
     # save a plot to the screen
     buf = io.BytesIO()
-    fig.savefig(buf, format='svg')
+    fig.savefig(buf, format='png')
     visitor.add_image('...', headertext, buf.getvalue())
     plt.close(fig)
     return
@@ -64,7 +64,7 @@ def save_plot_toscreen(fig, visitor, headertext=' '):
 def save_plot_tosv(fig):
     # save a plot as a state vector
     buf = io.BytesIO()
-    fig.savefig(buf, format='svg')
+    fig.savefig(buf, format='png')
     return buf.getvalue()
 
 
@@ -72,7 +72,7 @@ def save_plot_myfit(plotfn):
     # extract plot data for states.py. incoming data is from pc_fitter
     fig, _ = plotfn()
     buf = io.BytesIO()
-    fig.savefig(buf, format='svg')
+    fig.savefig(buf, format='png')
     plt.close(fig)
     return buf.getvalue()
 
