@@ -9,6 +9,7 @@ import dawgie
 import excalibur
 from excalibur.util.svs import ExcaliburSV
 
+
 # ------------- ------------------------------------------------------
 # -- SV -- -----------------------------------------------------------
 class SimSpectrumSV(ExcaliburSV):
