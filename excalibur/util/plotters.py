@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import io
 from scipy.stats import skew, kurtosis
 from numpy.fft import fft, fftfreq
+from excalibur.util.dev import TfyfTl
 
 import dawgie
 
@@ -45,7 +46,7 @@ def bokeh_tools(caller: excalibur.Identity):
 # --------------------------------------------------------------------
 def save_bokeh_toscreen(fig, visitor, headertext=' '):
     '''connect the bokeh plot'''
-    if visitor is None:  # true in notebooks etc.
+    if visitor is None or isinstance(visitor, TfyfTl):  # true in notebooks etc.
         bokeh.plotting.show(fig)
     else:
         js, div = bokeh.embed.components(fig)
