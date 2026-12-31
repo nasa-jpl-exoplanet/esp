@@ -231,12 +231,16 @@ REDRAW = '''
         const stars = all.filter((s) => members(s).length > 0)
         // stay on the star of the choice on show, if it still has data
         let current = star.value
-        if (!stars.includes(current)) current = stars[0] ?? ''
+        if (!stars.includes(current)) {
+            current = (latest ? stars[stars.length - 1] : stars[0]) ?? ''
+        }
         star.options = stars
         menu = current === '' ? [] : members(current)
         if (star.value !== current) {
             select.options = menu
-            if (!menu.includes(select.value)) select.value = menu[0]
+            if (!menu.includes(select.value)) {
+                select.value = latest ? menu[menu.length - 1] : menu[0]
+            }
             star.value = current
         }
     }
@@ -285,7 +289,8 @@ def plot_selection(
     task: (Task.Algorithm drop down, {name: index}) which also filters the rows
     latest: start on the last choice instead of the first
     sides: y axis location of the CPU and memory figures
-    grouped: add a Star name drop down that narrows the choices
+    grouped: add a drop down that narrows the choices, by star name for
+             targets and by hundreds for run IDs
     '''
     # pylint: disable=too-many-arguments,too-many-locals
     # pylint: disable=too-many-positional-arguments,too-many-statements
@@ -305,9 +310,15 @@ def plot_selection(
     groups = {}
     first_star = None
     if grouped:
-        groups = group_by_star(options)
-        stars = group_by_star(menu)
-        first_star, menu = next(iter(stars.items()), ('', []))
+        group_title, group_by = {
+            'tid': ('Star name:', group_by_star),
+            'rid': ('Run ID range:', group_by_hundreds),
+        }[key]
+        groups = group_by(options)
+        stars = group_by(menu)
+        if stars:
+            first_star = list(stars)[-1 if latest else 0]
+        menu = stars.get(first_star, [])
     value = (menu[-1] if latest else menu[0]) if menu else ''
     start = options.index(value) if value else -1
     # stored in seconds, plotted in hours; a copy leaves the state vector alone
@@ -413,7 +424,7 @@ return hours.toLocaleString('en-US', {maximumSignificantDigits: 6});''',
     star = None
     if grouped:
         star = bokeh.models.Select(
-            title='Star name:', value=first_star, options=list(stars)
+            title=group_title, value=first_star, options=list(stars)
         )
     redraw = bokeh.models.CustomJS(
         args={
@@ -453,6 +464,7 @@ return hours.toLocaleString('en-US', {maximumSignificantDigits: 6});''',
                 'names': options,
                 'task': task_select,
                 'tasks': tasks,
+                'latest': latest,
             },
             code='''
     // a plain object or a Map, depending on the BokehJS version
@@ -465,7 +477,9 @@ return hours.toLocaleString('en-US', {maximumSignificantDigits: 6});''',
     const menu = Array.from(all).filter((n) => found.has(names.indexOf(n)))
     select.options = menu
     // changing the value redraws the figures
-    if (!menu.includes(select.value)) select.value = menu[0]
+    if (!menu.includes(select.value)) {
+        select.value = latest ? menu[menu.length - 1] : menu[0]
+    }
         ''',
         ),
     )
@@ -538,3 +552,12 @@ def group_by_star(names):
     for name in sorted(names, key=str.casefold):
         groups.setdefault(star_name(name), []).append(name)
     return dict(sorted(groups.items(), key=lambda item: item[0].casefold()))
+
+
+def group_by_hundreds(run_ids):
+    '''{'xx': [run IDs below 100], '1xx': [100 to 199], ...} in order'''
+    groups = {}
+    for run_id in sorted(run_ids, key=int):
+        hundred = int(run_id) // 100
+        groups.setdefault(f'{hundred or ""}xx', []).append(run_id)
+    return groups

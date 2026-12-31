@@ -408,6 +408,7 @@ return format_engineering(tick);''')
             select_by=('rid', self['rids']),
             x_axis=('tid', self['tns'], 'Target'),
             latest=True,
+            grouped=True,
         )
         return bokeh.layouts.column(select, bokeh.layouts.row(figs))
 
