@@ -1,3 +1,5 @@
+'''bokeh figures for the console state vectors'''
+
 import math
 import numpy
 import re
@@ -8,6 +10,54 @@ import bokeh.plotting
 
 PANEL_HEIGHT = 300
 PANEL_WIDTH = 400
+# CPU axis: linear from 0 up to this many hours, logarithmic above it
+CPU_LINEAR_BELOW = 0.5
+# height of that linear part, where 1 is one factor of ten on the log part
+CPU_LINEAR_HEIGHT = 0.2
+# fewest labels wanted on the CPU time axis
+CPU_MIN_LABELS = 5
+
+
+def cpu_position(hours):
+    '''
+    height of a CPU time on the axis: the linear part comes first,
+    then one unit for each factor of ten
+    '''
+    if hours <= CPU_LINEAR_BELOW:
+        return CPU_LINEAR_HEIGHT * hours / CPU_LINEAR_BELOW
+    return CPU_LINEAR_HEIGHT + math.log10(hours / CPU_LINEAR_BELOW)
+
+
+# picks round numbers of hours for the range on screen and returns their
+# heights on the axis
+CPU_TICKS = '''
+const hours = (p) => p <= height ? p / height * low : low * 10 ** (p - height)
+const pos = (h) => h <= low ? height * h / low : height + Math.log10(h / low)
+const round = (h) => Number(h.toPrecision(6))
+const lo = hours(Math.max(cb_data.start, 0)), hi = hours(cb_data.end)
+const inside = (h) => h >= lo && h <= hi
+let ticks = []
+// fill in more of the log part until there are enough labels
+for (const steps of [[1], [1, 2, 5], [1, 1.5, 2, 3, 4, 5, 7]]) {
+    ticks = [0, low]  // only the two ends of the narrow linear part
+    for (let d = -3; d < 7; d++) {
+        for (const m of steps) {
+            const h = round(m * 10 ** d)
+            if (h > low) ticks.push(h)
+        }
+    }
+    ticks = ticks.filter(inside)
+    if (ticks.length >= wanted) return ticks.map(pos)
+}
+// very narrow range: evenly spaced hours
+const rough = (hi - lo) / wanted
+const size = 10 ** Math.floor(Math.log10(rough))
+const step = size * [5, 2, 1].find((m) => m * size <= rough)
+ticks = []
+for (let i = Math.ceil(lo / step); i * step <= hi; i++) ticks.push(pos(round(i * step)))
+return ticks
+'''
+
 
 def find_items(base, value):
     return [v == value for v in base]
@@ -166,9 +216,67 @@ return labels[tick];''')
     return fig
 
 
+# redraws one pair of figures for what the drop downs say
+REDRAW = '''
+    const lookup = (d, k) => d.get ? d.get(k) : d[k]
+    const T = tasks.indexOf(task.value)
+    const rows = Array.from(cds.data.talg, (t) => t === T)
+    // only choices that have data for this Task.Algorithm
+    const found = new Set(Array.from(cds.data[key]).filter((v, i) => rows[i]))
+    const usable = (list) => list.filter((n) => found.has(names.indexOf(n)))
+    let menu = usable(names)
+    if (star !== null) {
+        const members = (s) => usable(Array.from(lookup(groups, s)))
+        const all = groups.keys ? Array.from(groups.keys()) : Object.keys(groups)
+        const stars = all.filter((s) => members(s).length > 0)
+        // stay on the star of the choice on show, if it still has data
+        let current = star.value
+        if (!stars.includes(current)) current = stars[0] ?? ''
+        star.options = stars
+        menu = current === '' ? [] : members(current)
+        if (star.value !== current) {
+            select.options = menu
+            if (!menu.includes(select.value)) select.value = menu[0]
+            star.value = current
+        }
+    }
+    select.options = menu
+    if (!menu.includes(select.value)) {
+        select.value = (latest ? menu[menu.length - 1] : menu[0]) ?? ''
+    }
+    const N = names.indexOf(select.value)
+    const shown = rows.map((r, i) => r && cds.data[key][i] === N)
+    // give only the names that have a dot a place on the x axis
+    const x = Array.from(cds.data[xkey])
+    const here = Array.from(new Set(x.filter((v, i) => shown[i]))).sort((a, b) => a - b)
+    cds.data.xpos = x.map((v, i) => shown[i] ? here.indexOf(v) : NaN)
+    axis.data = {name: here.map((i) => labels[i])}
+    keep.booleans = shown
+    cds.change.emit()
+    for (const [col, span] of [['cpu', cpu], ['mem', mem]]) {
+        const v = Array.from(cds.data[col === 'cpu' ? 'cpu_h' : col])
+            .filter((y, i) => shown[i] && Number.isFinite(y))
+            .sort((a, b) => a - b)
+        const m = Math.floor(v.length / 2)
+        let y = v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2
+        if (col === 'cpu') {
+            y = y <= low ? height * y / low : height + Math.log10(y / low)
+        }
+        span.location = y
+        span.visible = v.length > 0
+    }
+'''
+
+
 def plot_selection(
-    data, title, select_by, x_axis, task, latest=False, sides=('left', 'right'),
-    grouped=False
+    data,
+    title,
+    select_by,
+    x_axis,
+    task,
+    latest=False,
+    sides=('left', 'right'),
+    grouped=False,
 ):
     '''
     CPU time and memory figures, with a drop down that picks the rows
@@ -179,26 +287,51 @@ def plot_selection(
     sides: y axis location of the CPU and memory figures
     grouped: add a Star name drop down that narrows the choices
     '''
-    # pylint: disable=too-many-locals
+    # pylint: disable=too-many-arguments,too-many-locals
+    # pylint: disable=too-many-positional-arguments,too-many-statements
     key, choices = select_by
     xkey, xnames, xlabel = x_axis
     options = [str(name) for name in sorted(choices, key=choices.get)]
     labels = [str(name) for name in sorted(xnames, key=xnames.get)]
-    start = len(options) - 1 if latest else 0
     task_select, talgs = task
     tasks = sorted(talgs, key=talgs.get)
-    menu = options
+    # only choices that have data for the Task.Algorithm on show
+    found = {
+        n
+        for t, n in zip(data['talg'], data[key])
+        if t == talgs[task_select.value]
+    }
+    menu = [name for i, name in enumerate(options) if i in found]
+    groups = {}
+    first_star = None
     if grouped:
         groups = group_by_star(options)
-        first_star, menu = next(iter(groups.items()))
-        start = options.index(menu[0])
+        stars = group_by_star(menu)
+        first_star, menu = next(iter(stars.items()), ('', []))
+    value = (menu[-1] if latest else menu[0]) if menu else ''
+    start = options.index(value) if value else -1
     # stored in seconds, plotted in hours; a copy leaves the state vector alone
-    data = dict(data, cpu=[v / 3600 for v in data['cpu']])
-    cds = bokeh.models.ColumnDataSource(data=data)
+    hours = [v / 3600 for v in data['cpu']]
+    data = dict(
+        data,
+        cpu=[cpu_position(h) for h in hours],
+        cpu_h=hours,
+    )
     first = [
         t == talgs[task_select.value] and n == start
         for t, n in zip(data['talg'], data[key])
     ]
+    # x positions count only the names that have a dot, so there are no holes
+    here = sorted({x for x, keeper in zip(data[xkey], first) if keeper})
+    data['xpos'] = [
+        here.index(x) if keeper else math.nan
+        for x, keeper in zip(data[xkey], first)
+    ]
+    cds = bokeh.models.ColumnDataSource(data=data)
+    # the name at each x position, replaced by the drop down callback
+    axis = bokeh.models.ColumnDataSource(
+        data={'name': [labels[i] for i in here]}
+    )
     keep = bokeh.models.BooleanFilter(first)
     view = bokeh.models.CDSView(filter=keep)
     figs = []
@@ -212,35 +345,62 @@ def plot_selection(
             tools='pan,ywheel_zoom,box_zoom,xwheel_zoom,save,reset',
             width=PANEL_WIDTH,
             y_axis_location=side,
-            y_axis_type='log' if col == 'cpu' else 'linear',
         )
         fig.scatter(
-            xkey, col, marker='circle', size=8, color='blue', source=cds, view=view
+            'xpos',
+            col,
+            marker='circle',
+            size=8,
+            color='blue',
+            source=cds,
+            view=view,
         )
         fig.xaxis.axis_label = xlabel
         fig.xaxis.ticker = bokeh.models.BasicTicker(
             min_interval=1, num_minor_ticks=0
         )
         fig.xaxis.formatter = bokeh.models.CustomJSTickFormatter(
-            code=f'''
-var labels = {labels};
-return labels[tick] ?? "";'''
+            args={'axis': axis}, code='return axis.data.name[tick] ?? "";'
         )
         fig.xaxis.major_label_orientation = math.pi / 4
         fig.yaxis.axis_label = ylabel
         if col == 'cpu':
-            # write the hours out in full instead of powers of ten
+            # ticks sit at axis heights but are labelled in hours
+            fig.yaxis.ticker = bokeh.models.CustomJSTicker(
+                args={
+                    'low': CPU_LINEAR_BELOW,
+                    'height': CPU_LINEAR_HEIGHT,
+                    'wanted': CPU_MIN_LABELS,
+                },
+                major_code=CPU_TICKS,
+            )
             fig.yaxis.formatter = bokeh.models.CustomJSTickFormatter(
+                args={'low': CPU_LINEAR_BELOW, 'height': CPU_LINEAR_HEIGHT},
                 code='''
-return tick.toLocaleString('en-US', {maximumSignificantDigits: 6});'''
+const hours = tick <= height ? tick / height * low : low * 10 ** (tick - height)
+return hours.toLocaleString('en-US', {maximumSignificantDigits: 6});''',
+            )
+            # grey line where the scale changes from linear to log
+            fig.add_layout(
+                bokeh.models.Span(
+                    location=CPU_LINEAR_HEIGHT,
+                    dimension='width',
+                    line_color='gray',
+                    line_dash='dotted',
+                )
             )
         # median of the points on show, moved by the drop down callback
+        # the median is taken in real units, then placed on the axis
+        real = data['cpu_h'] if col == 'cpu' else data[col]
         shown = numpy.array(
-            [v for v, keeper in zip(data[col], first) if keeper], dtype=float
+            [v for v, keeper in zip(real, first) if keeper], dtype=float
         )
         shown = shown[numpy.isfinite(shown)]
+        middle = float(numpy.median(shown)) if shown.size else None
+        if col == 'cpu' and middle is not None:
+            middle = cpu_position(middle)
         median = bokeh.models.Span(
-            location=float(numpy.median(shown)) if shown.size else None,
+            location=middle,
             dimension='width',
             line_color='red',
             line_dash='dashed',
@@ -249,56 +409,63 @@ return tick.toLocaleString('en-US', {maximumSignificantDigits: 6});'''
         medians[col] = median
         figs.append(fig)
     figs[1].x_range = figs[0].x_range
-    select = bokeh.models.Select(
-        title=title, value=options[start], options=menu
-    )
-    redraw = (
-        bokeh.models.CustomJS(
-            args={
-                'cds': cds,
-                'keep': keep,
-                'key': key,
-                'names': options,
-                'select': select,
-                'task': task_select,
-                'tasks': tasks,
-                'cpu': medians['cpu'],
-                'mem': medians['mem'],
-            },
-            code='''
-    const N = names.indexOf(select.value)
-    const T = tasks.indexOf(task.value)
-    const shown = Array.from(cds.data[key], (v, i) => v === N && cds.data.talg[i] === T)
-    keep.booleans = shown
-    cds.change.emit()
-    for (const [col, span] of [['cpu', cpu], ['mem', mem]]) {
-        const v = Array.from(cds.data[col])
-            .filter((y, i) => shown[i] && Number.isFinite(y))
-            .sort((a, b) => a - b)
-        const m = Math.floor(v.length / 2)
-        span.location = v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2
-        span.visible = v.length > 0
-    }
-        ''',
+    select = bokeh.models.Select(title=title, value=value, options=menu)
+    star = None
+    if grouped:
+        star = bokeh.models.Select(
+            title='Star name:', value=first_star, options=list(stars)
         )
+    redraw = bokeh.models.CustomJS(
+        args={
+            'cds': cds,
+            'keep': keep,
+            'key': key,
+            'xkey': xkey,
+            'labels': labels,
+            'axis': axis,
+            'names': options,
+            'latest': latest,
+            'select': select,
+            'star': star,
+            'groups': groups,
+            'task': task_select,
+            'tasks': tasks,
+            'cpu': medians['cpu'],
+            'mem': medians['mem'],
+            'low': CPU_LINEAR_BELOW,
+            'height': CPU_LINEAR_HEIGHT,
+        },
+        code=REDRAW,
     )
     # either drop down redraws these figures
     select.js_on_change('value', redraw)
     task_select.js_on_change('value', redraw)
     if not grouped:
         return select, figs
-    star = bokeh.models.Select(
-        title='Star name:', value=first_star, options=list(groups)
-    )
     star.js_on_change(
         'value',
         bokeh.models.CustomJS(
-            args={'select': select, 'groups': groups},
+            args={
+                'select': select,
+                'groups': groups,
+                'cds': cds,
+                'key': key,
+                'names': options,
+                'task': task_select,
+                'tasks': tasks,
+            },
             code='''
     // a plain object or a Map, depending on the BokehJS version
-    const names = groups.get ? groups.get(cb_obj.value) : groups[cb_obj.value]
-    select.options = names
-    select.value = names[0]  // this redraws the figures
+    const all = groups.get ? groups.get(cb_obj.value) : groups[cb_obj.value]
+    if (all === undefined) return
+    const T = tasks.indexOf(task.value)
+    const found = new Set(
+        Array.from(cds.data[key]).filter((v, i) => cds.data.talg[i] === T)
+    )
+    const menu = Array.from(all).filter((n) => found.has(names.indexOf(n)))
+    select.options = menu
+    // changing the value redraws the figures
+    if (!menu.includes(select.value)) select.value = menu[0]
         ''',
         ),
     )

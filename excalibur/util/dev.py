@@ -8,8 +8,8 @@ import pickle  # nosec
 import dawgie
 import logging
 import importlib
-
 import matplotlib.pyplot as plt
+import excalibur.console.states as cStates
 
 from PIL import Image
 
@@ -123,16 +123,22 @@ def load_sv(nms, trg, rid, xcd, svroot=False):
     algomod = importlib.import_module('excalibur.' + strtask + '.algorithms')
     algo = getattr(algomod, stralgo)
     alg = algo()
-
-    for s in alg.state_vectors():
-        dawgie.db.connect(alg, taskmod.task(strtask, 0, rid, trg), trg).load(
-            dawgie.SV_REF(taskmod.task, alg, s)
-        )
-        pass
-    if svroot:
-        out = alg
+    if 'console' not in strtask:
+        for s in alg.state_vectors():
+            dawgie.db.connect(
+                alg, taskmod.task(strtask, 0, rid, trg), trg
+            ).load(dawgie.SV_REF(taskmod.task, alg, s))
+            pass
+        if svroot:
+            out = alg
+        else:
+            out = alg.sv_as_dict()[strsv]
     else:
-        out = alg.sv_as_dict()[strsv]
+        if 'accomplishment' in strsv:
+            out = cStates.Accomplished()
+        if 'resource' in strsv:
+            out = cStates.CpuAndMem()
+        out.fill(dawgie.db.metrics(rid))
     return out
 
 
@@ -221,10 +227,11 @@ class TfyfTl:
         self.clabels = []
         pass
 
-    def add_declaration(self, yo: str):
+    def add_declaration(self, yo: str, div=None, js=None):
         '''
         GMR
         '''
+        div = div + js
         log.info('%s', yo)
         pass
 
@@ -289,6 +296,14 @@ class TfyfTl:
         log.info('%s: %s', chit, chat)
         Image.open(io.BytesIO(bff))
         plt.show()
+        pass
+
+    def add_declaration_inline(self, bff, div=None):
+        '''
+        GMR
+        '''
+        div = div + 5
+        log.info('%s', bff)
         pass
 
     pass
