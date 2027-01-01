@@ -4,12 +4,13 @@ GMR: Tools for excalibur dev on mentor
 
 import os
 import io
+import bokeh
 import pickle  # nosec
 import dawgie
 import logging
 import importlib
-
 import matplotlib.pyplot as plt
+import excalibur.console.states as cStates
 
 from PIL import Image
 
@@ -123,16 +124,22 @@ def load_sv(nms, trg, rid, xcd, svroot=False):
     algomod = importlib.import_module('excalibur.' + strtask + '.algorithms')
     algo = getattr(algomod, stralgo)
     alg = algo()
-
-    for s in alg.state_vectors():
-        dawgie.db.connect(alg, taskmod.task(strtask, 0, rid, trg), trg).load(
-            dawgie.SV_REF(taskmod.task, alg, s)
-        )
-        pass
-    if svroot:
-        out = alg
+    if 'console' not in strtask:
+        for s in alg.state_vectors():
+            dawgie.db.connect(
+                alg, taskmod.task(strtask, 0, rid, trg), trg
+            ).load(dawgie.SV_REF(taskmod.task, alg, s))
+            pass
+        if svroot:
+            out = alg
+        else:
+            out = alg.sv_as_dict()[strsv]
     else:
-        out = alg.sv_as_dict()[strsv]
+        if 'accomplishment' in strsv:
+            out = cStates.Accomplished()
+        if 'resource' in strsv:
+            out = cStates.CpuAndMem()
+        out.fill(dawgie.db.metrics(rid))
     return out
 
 
@@ -212,19 +219,25 @@ class TfyfTl:
     '''
     GMR:If it quacks like a dawgie.visitor
     GMR:Even for a table
+    GMR:Even for bokeh stuff
     '''
 
-    def __init__(self):
+    def __init__(self, htmldir='', htmlname='view.html'):
         '''
         GMR
         '''
         self.clabels = []
+        self.htmldir = htmldir
+        self.htmlname = htmlname
         pass
 
-    def add_declaration(self, yo: str):
+    def add_declaration(self, yo: str, div=None, js=None):
         '''
         GMR
         '''
+        if (div is not None) and (js is not None):
+            jsdiv2html(js, div, filedir=self.htmldir, filename=self.htmlname)
+            pass
         log.info('%s', yo)
         pass
 
@@ -291,4 +304,44 @@ class TfyfTl:
         plt.show()
         pass
 
+    def add_declaration_inline(self, bff, div=None):
+        '''
+        GMR
+        '''
+        if div is not None:
+            div = None
+            pass
+        log.info('%s', bff)
+        pass
+
     pass
+
+
+def jsdiv2html(js, div, filedir='', filename='view.html'):
+    '''
+    Create a filename from a js and div in filedir/
+    '''
+    html = f"""<!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="UTF-8">
+    {bokeh.resources.CDN.render()}
+    </head>
+    <body>
+    {div}
+    {js}
+    </body>
+    </html>
+    """
+    if filedir:
+        if not os.path.isdir(filedir):
+            os.mkdir(filedir)
+            pass
+        fullname = os.path.join(filedir, filename)
+        pass
+    else:
+        fullname = filename
+    with open(fullname, "w", encoding="utf-8") as f:
+        f.write(html)
+        pass
+    return

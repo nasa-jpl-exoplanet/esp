@@ -4,12 +4,13 @@ import bokeh.embed
 import bokeh.layouts
 import bokeh.models
 import bokeh.plotting
+import bokeh.resources
 import dawgie
 import excalibur
 import logging
 import math
-import numpy
-import warnings
+import excalibur.console.util as cu
+from excalibur.console.util import PANEL_HEIGHT, PANEL_WIDTH
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ class Accomplished(dawgie.StateVector):
 
     def view(self, caller: excalibur.Identity, visitor: dawgie.Visitor) -> None:
         '''Show the configutation information'''
-        fig = plot_cube(
+        fig = cu.plot_cube(
             self['cube'], self['algs'], self['rids'], self['tns'], self['maxes']
         )
         js, div = bokeh.embed.components(fig)
@@ -97,6 +98,7 @@ class CpuAndMem(dawgie.StateVector):
         self['tns'] = excalibur.ValuesDict()
         self['x_rid'] = excalibur.ValuesDict()
         self['x_tn'] = excalibur.ValuesDict()
+        self['tn_rid'] = excalibur.ValuesDict()
 
     def fill(self, mds):
         self['rids'].clear()
@@ -128,15 +130,35 @@ class CpuAndMem(dawgie.StateVector):
                 'ytx': [],
             }
         )
+        self['tn_rid'].clear()
+        self['tn_rid'].update(
+            {
+                key: []
+                for key in [
+                    'talg',
+                    'tid',
+                    'rid',
+                    'cpu',
+                    'cpun',
+                    'cpux',
+                    'mem',
+                    'memn',
+                    'memx',
+                ]
+            }
+        )
         rids = set()
         table = {}
         tns = set()
+        pairs = {}
         for md in mds:
             name = '.'.join([md.task, md.alg_name])
             sv = {
                 'db_memory': md.sv['db_memory'].value(),
                 'task_memory': md.sv['task_memory'].value(),
                 'task_wall': md.sv['task_wall'].value(),
+                'task_system': md.sv['task_system'].value(),
+                'task_user': md.sv['task_user'].value(),
             }
             if name not in table:
                 table[name] = {'byrid': {}, 'bytn': {}}
@@ -148,22 +170,26 @@ class CpuAndMem(dawgie.StateVector):
             tns.add(md.target)
             table[name]['byrid'][md.run_id].append(sv)
             table[name]['bytn'][md.target].append(sv)
+            pairs.setdefault((name, md.target, md.run_id), []).append(sv)
         self['rids'].update(dict((n, i) for i, n in enumerate(sorted(rids))))
         self['talgs'].update(dict((n, i) for i, n in enumerate(sorted(table))))
         self['tns'].update(dict((n, i) for i, n in enumerate(sorted(tns))))
         for talg in self['talgs']:
-            unravel(
+            cu.unravel(
                 self['talgs'][talg],
                 self['x_rid'],
                 table[talg]['byrid'],
                 self['rids'],
             )
-            unravel(
+            cu.unravel(
                 self['talgs'][talg],
                 self['x_tn'],
                 table[talg]['bytn'],
                 self['tns'],
             )
+        cu.unravel_pairs(
+            self['tn_rid'], pairs, self['talgs'], self['tns'], self['rids']
+        )
 
     def features(self):
         '''contains no features'''
@@ -173,8 +199,21 @@ class CpuAndMem(dawgie.StateVector):
         '''database name'''
         return "resource usage"
 
-    def plot_resources(self):
-        talg, idx = next(iter(self['talgs'].items()))
+    def task_select(self):
+        '''the Task.Algorithm drop down, which drives every graph'''
+        return bokeh.models.Select(
+            title='Task.Algorithm:',
+            value=next(iter(self['talgs'])),
+            options=list(self['talgs']),
+        )
+
+    def plot_resources(self, sel, side=None):
+        '''
+        sel: the Task.Algorithm drop down
+        side: (drop down, [upper figure, lower figure]) for a third column
+        '''
+        # pylint: disable=too-many-locals,too-many-statements
+        idx = self['talgs'][sel.value]
         rid = bokeh.models.ColumnDataSource(data=self['x_rid'])
         tn = bokeh.models.ColumnDataSource(data=self['x_tn'])
         rf = bokeh.models.BooleanFilter(
@@ -182,17 +221,19 @@ class CpuAndMem(dawgie.StateVector):
         )
         rv = bokeh.models.CDSView(filter=rf)
         tf = bokeh.models.BooleanFilter(
-            [n == idx for n in self['x_rid']['talg']]
+            [n == idx for n in self['x_tn']['talg']]
         )
         tv = bokeh.models.CDSView(filter=tf)
         ll = bokeh.plotting.figure(
-            height=400,
+            height=PANEL_HEIGHT,
             tools='pan,ywheel_zoom,box_zoom,xwheel_zoom,save,reset',
-            width=600,
+            width=PANEL_WIDTH,
             x_axis_location='below',
         )
         ll.segment('x', 'ytn', 'x', 'ytx', color='cyan', source=rid, view=rv)
-        ll.scatter('x', 'yt', marker='*', color='blue', source=rid, view=rv)
+        ll.scatter(
+            'x', 'yt', marker='circle', color='blue', source=rid, view=rv
+        )
         ll.xaxis.axis_label = 'Run ID'
         ll.xaxis.formatter = bokeh.models.CustomJSTickFormatter(code=f'''
 var labels = {list(self['rids'])};
@@ -217,14 +258,14 @@ function convertSecondsToDHMS(totalSeconds) {
 }
 return convertSecondsToDHMS(tick);''')
         lr = bokeh.plotting.figure(
-            height=400,
+            height=PANEL_HEIGHT,
             tools='pan,ywheel_zoom,box_zoom,xwheel_zoom,save,reset',
-            width=600,
+            width=PANEL_WIDTH,
             x_axis_location='below',
             y_axis_location='right',
         )
         lr.segment('x', 'ytn', 'x', 'ytx', color='cyan', source=tn, view=tv)
-        lr.scatter('x', 'yt', marker='*', color='blue', source=tn, view=tv)
+        lr.scatter('x', 'yt', marker='circle', color='blue', source=tn, view=tv)
         lr.xaxis.axis_label = 'Target'
         lr.xaxis.formatter = bokeh.models.CustomJSTickFormatter(code=f'''
 var labels = {list(self['tns'])};
@@ -249,13 +290,15 @@ function convertSecondsToDHMS(totalSeconds) {
 }
 return convertSecondsToDHMS(tick);''')
         ul = bokeh.plotting.figure(
-            height=400,
+            height=PANEL_HEIGHT,
             tools='pan,ywheel_zoom,box_zoom,xwheel_zoom,save,reset',
-            width=600,
+            width=PANEL_WIDTH,
             x_axis_location='above',
         )
         ul.segment('x', 'ymn', 'x', 'ymx', color='cyan', source=rid, view=rv)
-        ul.scatter('x', 'ym', marker='*', color='blue', source=rid, view=rv)
+        ul.scatter(
+            'x', 'ym', marker='circle', color='blue', source=rid, view=rv
+        )
         ul.xaxis.axis_label = 'Run ID'
         ul.xaxis.formatter = bokeh.models.CustomJSTickFormatter(code=f'''
 var labels = {list(self['rids'])};
@@ -273,14 +316,14 @@ function format_engineering(value) {
 }
 return format_engineering(tick);''')
         ur = bokeh.plotting.figure(
-            height=400,
+            height=PANEL_HEIGHT,
             tools='pan,ywheel_zoom,box_zoom,xwheel_zoom,save,reset',
-            width=600,
+            width=PANEL_WIDTH,
             x_axis_location='above',
             y_axis_location='right',
         )
         ur.segment('x', 'ymn', 'x', 'ymx', color='cyan', source=tn, view=tv)
-        ur.scatter('x', 'ym', marker='*', color='blue', source=tn, view=tv)
+        ur.scatter('x', 'ym', marker='circle', color='blue', source=tn, view=tv)
         ur.xaxis.axis_label = 'Target'
         ur.xaxis.formatter = bokeh.models.CustomJSTickFormatter(code=f'''
             var labels = {list(self['tns'])};
@@ -297,11 +340,6 @@ function format_engineering(value) {
     return sign + mantissa.toFixed(2) + "e" + exponent;
 }
 return format_engineering(tick);''')
-        sel = bokeh.models.Select(
-            title='Task.Algorithm:',
-            value=talg,
-            options=list(self['talgs']),
-        )
         sel.js_on_change(
             'value',
             bokeh.models.CustomJS(
@@ -331,206 +369,64 @@ return format_engineering(tick);''')
         lr.y_range = ll.y_range
         ll.x_range = ul.x_range
         lr.x_range = ur.x_range
-        fig = bokeh.layouts.gridplot(
-            [
-                [sel],
-                [ul, ur],
-                [ll, lr],
-            ],
-            toolbar_location='above',
-        )
+        grid = [
+            [sel, None],
+            [ul, ur],
+            [ll, lr],
+        ]
+        if side:
+            select, (upper, lower) = side
+            # match the axis placement of the rows beside them
+            upper.xaxis[0].axis_label = lower.xaxis[0].axis_label
+            upper.above.append(
+                upper.below.pop(upper.below.index(upper.xaxis[0]))
+            )
+            grid[0].append(select)
+            grid[1].append(upper)
+            grid[2].append(lower)
+        fig = bokeh.layouts.gridplot(grid, toolbar_location='above')
         return fig
+
+    def plot_by_target(self, task):
+        '''CPU time and memory vs run ID for the selected target'''
+        return cu.plot_selection(
+            self['tn_rid'],
+            title='Target:',
+            task=(task, self['talgs']),
+            select_by=('tid', self['tns']),
+            x_axis=('rid', self['rids'], 'Run ID'),
+            sides=('right', 'right'),
+            grouped=True,
+        )
+
+    def plot_by_rid(self, task):
+        '''CPU time and memory vs target for the selected run ID'''
+        select, figs = cu.plot_selection(
+            self['tn_rid'],
+            title='Run ID:',
+            task=(task, self['talgs']),
+            select_by=('rid', self['rids']),
+            x_axis=('tid', self['tns'], 'Target'),
+            latest=True,
+            grouped=True,
+        )
+        return bokeh.layouts.column(select, bokeh.layouts.row(figs))
 
     def view(self, caller: excalibur.Identity, visitor: dawgie.Visitor) -> None:
         '''Show the configutation information'''
-        visitor.add_declaration_inline('', div='<div><hr>')
-        visitor.add_declaration_inline('Dark blue dots are the median')
-        visitor.add_declaration_inline('Thin cyan lines are the min/max')
-        visitor.add_declaration_inline(
-            'When x-axis is run id, then min/max is over targets and run id when x-axis is target'
-        )
-        visitor.add_declaration_inline('', div='</div>')
-        js, div = bokeh.embed.components(self.plot_resources())
+        sel = self.task_select()
+        # state vectors stored before version 1.2.0 do not have this data
+        if self.get('tn_rid', {}).get('talg'):
+            fig = bokeh.layouts.column(
+                self.plot_resources(sel, side=self.plot_by_target(sel)),
+                self.plot_by_rid(sel),
+            )
+            pass
+        else:
+            fig = self.plot_resources(sel)
+            pass
+        js, div = bokeh.embed.components(fig)
         visitor.add_declaration(None, div=div, js=js)
+        return
 
-
-def find_items(base, value):
-    return [v == value for v in base]
-
-
-def plot_cube(data, algs, rids, tns, max_rids):
-    # plotting is a mess because have to keep handles on so much stuff
-    # pylint: disable=too-many-locals,use-dict-literal
-    an = next(iter(algs))
-    tn = next(iter(tns))
-    ff = bokeh.models.BooleanFilter(find_items(data['algn'], an))
-    fv = bokeh.models.CDSView(filter=ff)
-    sf = bokeh.models.BooleanFilter(find_items(data['tn'], tn))
-    sv = bokeh.models.CDSView(filter=sf)
-    tf0 = bokeh.models.BooleanFilter(
-        [
-            a and not b and not c
-            for a, b, c in zip(max_rids, ff.booleans, sf.booleans)
-        ]
-    )
-    tf1 = bokeh.models.BooleanFilter(
-        [a and b for a, b in zip(max_rids, ff.booleans)]
-    )
-    tf2 = bokeh.models.BooleanFilter(
-        [a and b for a, b in zip(max_rids, sf.booleans)]
-    )
-    tv0 = bokeh.models.CDSView(filter=tf0)
-    tv1 = bokeh.models.CDSView(filter=tf1)
-    tv2 = bokeh.models.CDSView(filter=tf2)
-    cds = bokeh.models.ColumnDataSource(data=data)
-    top = bokeh.plotting.figure(
-        active_drag='pan',
-        active_scroll='wheel_zoom',
-        height=400,
-        title='Top View',
-        toolbar_location='above',
-        tools='hover,pan,reset,wheel_zoom',
-        tooltips=[("ID", "@rid.@tn.@algn")],
-        width=800,
-        y_axis_location='right',
-    )
-    t0 = top.scatter(
-        x='tid', y='alg', color='blue', marker='*', source=cds, view=tv0
-    )
-    t1 = top.scatter(
-        x='tid', y='alg', color='green', marker='*', source=cds, view=tv1
-    )
-    t2 = top.scatter(
-        x='tid', y='alg', color='red', marker='*', source=cds, view=tv2
-    )
-    top.select_one(bokeh.models.HoverTool).renderers = [t0, t1, t2]
-    top.xaxis.formatter = bokeh.models.CustomJSTickFormatter(code=f'''
-var labels = {sorted(tns)};
-return labels[tick];''')
-    top.xaxis.major_label_orientation = math.pi / 2
-    top.yaxis.formatter = bokeh.models.CustomJSTickFormatter(code=f'''
-var labels = {sorted(algs)};
-return labels[tick];''')
-    front = bokeh.plotting.figure(
-        active_drag='pan',
-        active_scroll='xwheel_zoom',
-        height=400,
-        title=f'Front View of plane {an}',
-        title_location='below',
-        tools='pan,xwheel_zoom',
-        width=800,
-        x_axis_location='above',
-    )
-    front.toolbar_location = None
-    front.scatter(
-        x='tid', y='rid', color='green', marker='x', source=cds, view=fv
-    )
-    front.yaxis.axis_label = 'Run ID'
-    front.xaxis.formatter = bokeh.models.CustomJSTickFormatter(code=f'''
-var labels = {sorted(rids)};
-return labels[tick];''')
-    front.xaxis.major_label_text_font_size = "0pt"
-    front.x_range = top.x_range
-    side = bokeh.plotting.figure(
-        active_drag='pan',
-        active_scroll='ywheel_zoom',
-        height=400,
-        title=f'Side View of Plane {tn}',
-        tools='pan,ywheel_zoom',
-        width=600,
-    )
-    side.toolbar_location = None
-    side.scatter(x='rid', y='alg', color='red', marker='x', source=cds, view=sv)
-    side.xaxis.axis_label = 'Run ID'
-    side.xaxis.formatter = bokeh.models.CustomJSTickFormatter(code=f'''
-var labels = {sorted(rids)};
-return labels[tick];''')
-    side.yaxis.major_label_text_font_size = "0pt"
-    side.y_range = top.y_range
-    htcb = bokeh.models.CustomJS(
-        args=dict(
-            cds=cds,
-            front=front,
-            side=side,
-            ff=ff,
-            sf=sf,
-            tf0=tf0,
-            tf1=tf1,
-            tf2=tf2,
-            mxr=max_rids,
-        ),
-        code='''
-    const {indices} = cb_data.index
-    if (indices.length > 0) {
-       let an = cds.data["algn"][indices[0]]
-       let tn = cds.data["tn"][indices[0]]
-       front.title.text = "Front View of Plane " + an
-       side.title.text = "Side View of Plane " + tn
-       for (let i = 0; i < ff.booleans.length; i++) {
-          ff.booleans[i] = cds.data["algn"][i] === an
-          sf.booleans[i] = cds.data["tn"][i] === tn
-          tf0.booleans[i] = mxr[i] && !ff.booleans[i] && !sf.booleans[i]
-          tf1.booleans[i] = mxr[i] && ff.booleans[i]
-          tf2.booleans[i] = mxr[i] && sf.booleans[i]
-       }
-       ff.change.emit()
-       sf.change.emit()
-       tf0.change.emit()
-       tf1.change.emit()
-       tf2.change.emit()
-    }
-    ''',
-    )
-    ht0 = bokeh.models.HoverTool(
-        callback=htcb,
-        renderers=[t0],
-        tooltips=[],
-    )
-    ht1 = bokeh.models.HoverTool(
-        callback=htcb,
-        renderers=[t1],
-        tooltips=[],
-    )
-    ht2 = bokeh.models.HoverTool(
-        callback=htcb,
-        renderers=[t2],
-        tooltips=[],
-    )
-    top.add_tools(ht0, ht1, ht2)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", category=UserWarning)
-        fig = bokeh.layouts.gridplot(
-            [
-                [top, side],
-                [
-                    front,
-                ],
-            ],
-            toolbar_location='above',
-        )
-    return fig
-
-
-def unravel(n, src, by, idx):
-    for x, ys in by.items():
-        dm = numpy.empty(len(ys))
-        tm = numpy.empty(len(ys))
-        tw = numpy.empty(len(ys))
-        for i, y in enumerate(ys):
-            dm[i] = y['db_memory']
-            tm[i] = y['task_memory']
-            tw[i] = y['task_wall']
-        dm[dm < 0] = numpy.nan
-        tm[tm < 0] = numpy.nan
-        tw[tw < 0] = numpy.nan
-        m = dm + tm
-        src['talg'].append(n)
-        src['x'].append(idx[x])
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", category=RuntimeWarning)
-            src['ym'].append(numpy.nanmedian(m))
-            src['ymn'].append(numpy.nanmin(m))
-            src['ymx'].append(numpy.nanmax(m))
-            src['yt'].append(numpy.nanmedian(tw))
-            src['ytn'].append(numpy.nanmin(tw))
-            src['ytx'].append(numpy.nanmax(tw))
+    pass
