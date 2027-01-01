@@ -219,23 +219,24 @@ class TfyfTl:
     '''
     GMR:If it quacks like a dawgie.visitor
     GMR:Even for a table
+    GMR:Even for bokeh stuff
     '''
 
-    def __init__(self):
+    def __init__(self, htmldir='', htmlname='view.html'):
         '''
         GMR
         '''
         self.clabels = []
+        self.htmldir = htmldir
+        self.htmlname = htmlname
         pass
 
-    def add_declaration(
-        self, yo: str, div=None, js=None, filedir='', filename='view.html'
-    ):
+    def add_declaration(self, yo: str, div=None, js=None):
         '''
         GMR
         '''
         if (div is not None) and (js is not None):
-            jsdiv2html(js, div, filedir=filedir, filename=filename)
+            jsdiv2html(js, div, filedir=self.htmldir, filename=self.htmlname)
             pass
         log.info('%s', yo)
         pass
@@ -330,8 +331,8 @@ def jsdiv2html(js, div, filedir='', filename='view.html'):
     </body>
     </html>
     """
-    if len(filedir):
-        if not os.path.isdir():
+    if filedir:
+        if not os.path.isdir(filedir):
             os.mkdir(filedir)
             pass
         fullname = os.path.join(filedir, filename)
