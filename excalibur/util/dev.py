@@ -308,7 +308,9 @@ class TfyfTl:
         '''
         GMR
         '''
-        _ci = div
+        if div is not None:
+            div = None
+            pass
         log.info('%s', bff)
         pass
 
