@@ -421,21 +421,12 @@ return format_engineering(tick);''')
                 self.plot_resources(sel, side=self.plot_by_target(sel)),
                 self.plot_by_rid(sel),
             )
+            pass
         else:
             fig = self.plot_resources(sel)
+            pass
         js, div = bokeh.embed.components(fig)
-        html = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  {bokeh.resources.CDN.render()}
-</head>
-<body>
-  {div}
-  {js}
-</body>
-</html>
-"""
-        with open("plot.html", "w", encoding="utf-8") as f:
-            f.write(html)
         visitor.add_declaration(None, div=div, js=js)
+        return
+
+    pass

@@ -4,6 +4,7 @@ GMR: Tools for excalibur dev on mentor
 
 import os
 import io
+import bokeh
 import pickle  # nosec
 import dawgie
 import logging
@@ -227,11 +228,15 @@ class TfyfTl:
         self.clabels = []
         pass
 
-    def add_declaration(self, yo: str, div=None, js=None):
+    def add_declaration(
+        self, yo: str, div=None, js=None, filedir='', filename='view.html'
+    ):
         '''
         GMR
         '''
-        div = div + js
+        if (div is not None) and (js is not None):
+            jsdiv2html(js, div, filedir=filedir, filename=filename)
+            pass
         log.info('%s', yo)
         pass
 
@@ -302,8 +307,38 @@ class TfyfTl:
         '''
         GMR
         '''
-        div = div + 5
+        _ci = div
         log.info('%s', bff)
         pass
 
     pass
+
+
+def jsdiv2html(js, div, filedir='', filename='view.html'):
+    '''
+    Create a filename from a js and div in filedir/
+    '''
+    html = f"""<!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="UTF-8">
+    {bokeh.resources.CDN.render()}
+    </head>
+    <body>
+    {div}
+    {js}
+    </body>
+    </html>
+    """
+    if len(filedir):
+        if not os.path.isdir():
+            os.mkdir(filedir)
+            pass
+        fullname = os.path.join(filedir, filename)
+        pass
+    else:
+        fullname = filename
+    with open(fullname, "w", encoding="utf-8") as f:
+        f.write(html)
+        pass
+    return
